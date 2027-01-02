@@ -645,6 +645,67 @@ describe("the token of an agent opens nothing to who creates it", () => {
     });
   });
 
+  it("in an area whose places it gets, also later ones, and it gets none of another area", async () => {
+    const agent = await newAgent();
+    const projects = { placeIds: [], areas: ["projects" as const] };
+    const [weak, owned] = [
+      await newToken(agent, "admin", projects),
+      await newToken(agent, "owner", projects),
+    ];
+    await give(agent, "project_editor");
+    await give(agent, "project_viewer", PLACES[1]);
+    expect([reach(weak), reach(owned)]).toEqual(["", "project"]);
+    const change = (wish: Partial<AgentTokenInput>, confirmed?: string[]) =>
+      changeAgentToken(as("owner"), ws.own, agent.id, owned.tokenId, {
+        ...{ ...EVERYTHING, ...wish, confirmed },
+        version: Number(
+          sql(
+            `SELECT version FROM app.api_token WHERE id = '${owned.tokenId}'`,
+          ),
+        ),
+      });
+    expect(await change(projects)).toMatchObject({
+      status: "changed",
+      summary: { followsAgent: false, followsAreas: ["projects"] },
+    });
+    const more = { placeIds: [], areas: ["projects", "knowledge"] as const };
+    const wish = { ...more, areas: [...more.areas] };
+    expect(await change(wish)).toMatchObject({
+      status: "needs_confirmation",
+      gains: [
+        { kind: "area", area: "knowledge", id: ws.own, personal: false },
+        // The owner is in no place, and reaches the teamspace all the same.
+        { kind: "place", id: team.teamspace },
+      ],
+    });
+    expect(
+      await change(wish, [
+        `area:knowledge:${ws.own}:team`,
+        `place:${team.teamspace}`,
+      ]),
+    ).toMatchObject({ status: "changed" });
+    expect(reach(owned)).toBe("project teamspace");
+    await give(agent, "project_viewer", PLACES[2]);
+    expect(reach(owned)).toBe("project teamspace");
+    // It names its places, so an area opens nothing past the rule above.
+    for (const [set, refusal] of [
+      [
+        `all_projects_in = '{${ws.own}}'`,
+        /more than its creator may do|api_token_follows_areas_check/,
+      ],
+      ["follows_agent = true", /api_token_follows_areas_check/],
+      ["follows_areas = '{personal}'", /api_token_follows_areas_check/],
+    ] as const) {
+      expect(
+        acting(
+          "owner",
+          `UPDATE app.api_token SET ${set} WHERE id = '${owned.tokenId}';`,
+        ),
+        set,
+      ).toMatch(refusal);
+    }
+  });
+
   it("nor when somebody with the rights extends it, because its secret is known already", async () => {
     const agent = await newAgent();
     await give(agent, "project_editor");

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { PlaceChoice, type PlaceOption } from "@/app/_ui/place-choice";
 import { Named, Sign, type SignKind } from "@/app/_ui/symbol";
 import { useScript } from "@/app/_ui/use-script";
 import type { ScopeOption } from "@/lib/tokens";
-import type { TokenArea } from "@/lib/tokens/levels";
+import { TOKEN_AREAS, type TokenArea } from "@/lib/tokens/levels";
 
 /** Something in the restriction of a token that is not offered any more. name: of its input. */
 export type Held = { name: string; id: string; label: string };
@@ -81,13 +82,16 @@ type State = {
   /** Workspaces in which single places are chosen. One that is removed is remembered. */
   single: string[];
   places: string[];
+  /** "<area>:<workspace>" for each area of which all places are chosen. The chosen places stay beside it. */
+  all: string[];
   /** Of held, removed. */
   dropped: string[];
 };
 
 /**
  * What a token is restricted to: which workspaces, in each all of it or single places. A workspace with single places is
- * never sent as a whole, also not when the last of them is removed.
+ * never sent as a whole, also not when the last of them is removed. With all places of an area, also later ones, the
+ * single places of that area are not sent.
  */
 export function useScopeChoice({
   shown,
@@ -104,18 +108,30 @@ export function useScopeChoice({
   blocked: string[];
   onEdit?: () => void;
 }) {
+  const t = useTranslations("frame.choice");
   const hasScript = useScript();
   const places = placesOf(workspaces);
   const key = JSON.stringify([
     ...["workspace", "project", "teamspace", "base", "personal"].map(
       (name) => shown[name],
     ),
+    ...TOKEN_AREAS.map((area) => shown[`areas.${area}`]),
     shown.excludesPersonal,
     held.map(({ id }) => id),
   ]);
   const start = (): State => {
     const chosen = places.filter(({ id, field }) => shown[field]!.includes(id));
-    const single = [...new Set(chosen.map((place) => place.workspaceId))];
+    const all = TOKEN_AREAS.flatMap((area) =>
+      shown[`areas.${area}`]!.filter((id) =>
+        workspaces.some((workspace) => workspace.id === id),
+      ).map((id) => `${area}:${id}`),
+    );
+    const single = [
+      ...new Set([
+        ...chosen.map((place) => place.workspaceId),
+        ...all.map((entry) => entry.slice(entry.indexOf(":") + 1)),
+      ]),
+    ];
     return {
       key,
       touched: false,
@@ -125,6 +141,7 @@ export function useScopeChoice({
         .filter((id) => shown.workspace!.includes(id) || single.includes(id)),
       single,
       places: chosen.map(({ id }) => id),
+      all,
       dropped: [],
     };
   };
@@ -142,6 +159,7 @@ export function useScopeChoice({
   /** What is chosen already stays choosable, so that saving does not drop it. */
   const isNamed = (workspaceId: string) =>
     shown.workspace!.includes(workspaceId) ||
+    TOKEN_AREAS.some((area) => shown[`areas.${area}`]!.includes(workspaceId)) ||
     places.some(
       (place) =>
         place.workspaceId === workspaceId &&
@@ -180,6 +198,7 @@ export function useScopeChoice({
     const isSingle = state.single.includes(id);
     const empty =
       isSingle &&
+      !state.all.some((entry) => entry.endsWith(`:${id}`)) &&
       !places.some(
         (place) => place.workspaceId === id && state.places.includes(place.id),
       );
@@ -226,8 +245,11 @@ export function useScopeChoice({
     );
   }
 
+  // The same workspace can be held as a whole and by area.
+  const keyOf = ({ name, id }: Held) => `${name}:${id}`;
   const heldLeft = held.filter(
-    ({ name, id }) => shown[name]!.includes(id) && !state.dropped.includes(id),
+    (it) =>
+      shown[it.name]!.includes(it.id) && !state.dropped.includes(keyOf(it)),
   );
 
   return {
@@ -252,10 +274,11 @@ export function useScopeChoice({
             <PlaceChoice
               what="Nicht mehr erreichbar"
               pick={false}
-              options={heldLeft.map(({ name, id, label }) => ({
-                ...{ id, field: name, name: label },
+              options={heldLeft.map((it) => ({
+                ...{ id: keyOf(it), value: it.id },
+                ...{ field: it.name, name: it.label },
               }))}
-              chosen={heldLeft.map(({ id }) => id)}
+              chosen={heldLeft.map(keyOf)}
               onToggle={(id) => change({ dropped: [...state.dropped, id] })}
             />
           </div>
@@ -273,17 +296,32 @@ export function useScopeChoice({
               state.single.includes(workspaceId),
           )
         : ofArea;
+      const name = `areas.${area}`;
+      const isAll = (workspaceId: string) =>
+        state.all.includes(`${area}:${workspaceId}`);
+      // Without JavaScript nothing is covered: a ticked place narrows the area when it is saved.
       const chosen = hasScript
-        ? offered.filter(({ id }) => state.places.includes(id))
+        ? offered.filter(
+            ({ id, workspaceId }) =>
+              state.places.includes(id) && !isAll(workspaceId),
+          )
         : offered.filter(({ id, field }) => shown[field]!.includes(id));
-      const options: PlaceOption[] = offered.map((place) => {
+      const offeredIn = hasScript
+        ? workspaces.filter(
+            ({ id }) =>
+              state.workspaces.includes(id) && state.single.includes(id),
+          )
+        : workspaces;
+      const groupOf = (workspaceId: string) =>
+        (hasScript ? isSeveral : workspaces.length > 1)
+          ? nameOf(workspaceId)
+          : undefined;
+      const placeOption = (place: Place): PlaceOption => {
         const { id, name, field, archived, personal, workspaceId } = place;
         const isChosen = state.places.includes(id);
         return {
           ...{ id, name, field },
-          group: (hasScript ? isSeveral : workspaces.length > 1)
-            ? nameOf(workspaceId)
-            : undefined,
+          group: groupOf(workspaceId),
           sign: <Sign kind={field as SignKind} id={id} />,
           detail:
             [
@@ -294,23 +332,53 @@ export function useScopeChoice({
               .join(", ") || undefined,
           plain: plainOf(place),
           disabled: hasScript
-            ? !isChosen &&
-              ((blocked.includes(workspaceId) && !shown[field]!.includes(id)) ||
-                (state.excludesPersonal && personal))
+            ? isAll(workspaceId) ||
+              (!isChosen &&
+                ((blocked.includes(workspaceId) &&
+                  !shown[field]!.includes(id)) ||
+                  (state.excludesPersonal && personal)))
             : blocked.includes(workspaceId) && !shown[field]!.includes(id),
         };
-      });
+      };
+      const options = offeredIn.flatMap(({ id }): PlaceOption[] => [
+        {
+          ...{ id: `all:${area}:${id}`, value: id, field: name },
+          name: t("all"),
+          group: groupOf(id),
+          disabled:
+            blocked.includes(id) &&
+            !shown[name]!.includes(id) &&
+            !(hasScript && isAll(id)),
+        },
+        ...offered
+          .filter(({ workspaceId }) => workspaceId === id)
+          .map(placeOption),
+      ]);
+      const listed = [
+        ...offeredIn
+          .filter(({ id }) =>
+            hasScript ? isAll(id) : shown[name]!.includes(id),
+          )
+          .map(({ id }) => `all:${area}:${id}`),
+        ...chosen.map(({ id }) => id),
+      ];
       return (
         <>
           <PlaceChoice
             what={AREA_WHAT[area]}
             options={options}
-            chosen={chosen.map(({ id }) => id)}
+            chosen={listed}
             pick={options.length > 0}
             pickerClass="group-has-[option[value=none]:checked]/area:hidden"
-            onToggle={(id) => change({ places: toggle(state.places, id) })}
+            onToggle={(id) =>
+              change(
+                id.startsWith("all:")
+                  ? { all: toggle(state.all, id.slice("all:".length)) }
+                  : { places: toggle(state.places, id) },
+              )
+            }
           />
-          {chosen.length > 0 && (
+          {listed.length > 0 && (
             <p className="text-muted hidden text-sm group-has-[option[value=none]:checked]/area:block">
               Ohne Zugriff nicht nutzbar, bleibt aber im Umfang.
             </p>

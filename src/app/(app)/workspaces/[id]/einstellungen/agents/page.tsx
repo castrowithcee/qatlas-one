@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { getTimeZone } from "@/lib/accounts/time-zone";
 import { listMemberAgents } from "@/lib/agents/members";
 import { listWorkspaceAgents } from "@/lib/agents/workspace";
@@ -18,6 +19,7 @@ import { accessText } from "../../../../konto/tokens/words";
 import { KIND_ICONS } from "../../zugriffe/view";
 import { AssistantSettingsSection } from "../assistenten/section";
 import { NewWorkspaceAgentButton, WorkspaceAgentList } from "./agent-list";
+import { scopeOf } from "./scope-text";
 
 export const metadata: Metadata = { title: "Agents – Qatlas One" };
 
@@ -52,6 +54,7 @@ export default async function WorkspaceAgentsPage({
     timeZone,
   });
   const now = new Date();
+  const t = await getTranslations("frame.choice");
   const agents = await Promise.all(
     result.agents.map(async (agent) => {
       const [tokens, instructions] = await Promise.all([
@@ -73,14 +76,9 @@ export default async function WorkspaceAgentsPage({
           icon: KIND_ICONS[place.kind],
         })),
         tokens: (tokens.status === "ok" ? tokens.tokens : []).map((token) => {
-          const places = [
-            ...(token.scope?.projects ?? []),
-            ...(token.scope?.teamspaces ?? []),
-            ...(token.scope?.bases ?? []),
-          ].map((place) => ({
-            id: place.id,
-            name: place.name ?? "Nicht mehr erreichbar",
-          }));
+          const { places, text } = scopeOf(token, (area) =>
+            t("allArea", { area }),
+          );
           return {
             settings: {
               id: token.id,
@@ -91,6 +89,7 @@ export default async function WorkspaceAgentsPage({
               chat: token.chat,
               rights: token.rights,
               followsAgent: token.followsAgent,
+              followsAreas: token.followsAreas,
               limits: token.limits,
               end: token.expiresAt && {
                 date: day.format(token.expiresAt),
@@ -100,9 +99,7 @@ export default async function WorkspaceAgentsPage({
             },
             prefix: `${token.prefix}…`,
             rights: accessText(token),
-            scope: token.followsAgent
-              ? "Alle Orte, auch künftige"
-              : places.map(({ name }) => name).join(", ") || "Noch kein Ort",
+            scope: text,
             issuedBy: token.issuedBy?.name ?? null,
             unreachedPlaces: token.unreachedPlaces,
             used: token.lastUsedAt ? date.format(token.lastUsedAt) : "nie",
