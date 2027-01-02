@@ -575,8 +575,9 @@ describe("a test", () => {
 
   it("tells what each step would do and leaves nothing, also no short id", async () => {
     const about = await addTask("Probe");
+    for (const title of ["Probe 1", "Probe 2"]) await addTask(title);
     const document = chain(
-      search({ filter: [when("title", "eq", "a", "b")] }),
+      search({ filter: [when("title", "eq", "Probe 1", "Probe 2")] }),
       [
         "new",
         "task.create",

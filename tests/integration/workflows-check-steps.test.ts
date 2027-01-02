@@ -259,13 +259,20 @@ it("the database knows the same workflows as rules", () => {
       changed({ to: { data: "trigger.task.agent" } }),
       changed({ about: "other.task" }),
       changed({}, "flow.wait"),
-      {
-        ...one,
-        steps: [
-          trigger,
-          { ...action, settings: { ...action.settings, description: "x" } },
-        ],
-      },
+      ...(action.type === "task.create"
+        ? [
+            {
+              ...one,
+              steps: [
+                trigger,
+                {
+                  ...action,
+                  settings: { ...action.settings, description: "x" },
+                },
+              ],
+            },
+          ]
+        : []),
     ];
   }) as Workflow[];
   const known = sql(

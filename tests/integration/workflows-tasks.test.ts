@@ -71,6 +71,8 @@ async function done<T extends { status: string }, S extends T["status"]>(
 }
 
 beforeAll(async () => {
+  // An operation that moves dates signs how it is taken back.
+  vi.stubEnv("BETTER_AUTH_SECRET", "x".repeat(32));
   await setUpRuns();
   const add = async (place: string, name: string) =>
     (await done(createSection(member, place, { name }), "created")).section.id;

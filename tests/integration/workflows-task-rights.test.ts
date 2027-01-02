@@ -68,6 +68,11 @@ let held = "";
 const inHidden = () => ({ projectId: hidden });
 const find = (): Step => ["find", "task.search", inHidden()];
 const makes = (): Step => create("new", "Neu", hidden);
+/** With more than a rule can give it, which would stop instead of failing. */
+const fills = (): Step => [
+  ...(["new", "task.create"] as const),
+  { projectId: hidden, title: "Neu", values: [set("priority", "high")] },
+];
 const change = (): Step => [
   "change",
   "task.change",
@@ -354,9 +359,9 @@ describe("a run", () => {
         `UPDATE app.project SET archived_at = now() WHERE id = '${hidden}';`,
       );
     for (const [document, lost, reason] of [
-      [chain(makes()), view, "project_unavailable"],
-      [chain(makes()), gone, "project_unavailable"],
-      [chain(makes()), archived, "project_unavailable"],
+      [chain(fills()), view, "project_unavailable"],
+      [chain(fills()), gone, "project_unavailable"],
+      [chain(fills()), archived, "project_unavailable"],
       [chain(find()), gone, "project_unavailable"],
       [chain(find(), change()), view, "not_editable"],
       [comments(), view, "not_editable"],
@@ -487,7 +492,7 @@ describe("required fields", () => {
     admin(
       `UPDATE app.project_field SET required = ${isRequired} WHERE project_id = '${team.project}' AND definition_id = '${field.number}';`,
     );
-  const done = set("status", here.Erledigt);
+  const done = () => set("status", here.Erledigt);
 
   it("keep tasks from being done without them, and from coming into the project", async () => {
     const empty = await addTask("Pflicht 1");
@@ -504,14 +509,14 @@ describe("required fields", () => {
     ];
     require(true);
     try {
-      const refused = await startedBy(chain(search, changing(done)));
+      const refused = await startedBy(chain(search, changing(done())));
       expectRuns(refused.of, "failed missing_fields");
       for (const id of [empty, filled]) {
         expect(await read(id)).toMatchObject({ status: here.Offen });
       }
       reset();
       const one = await startedBy(
-        chain(["it", "task.change", { tasks: "start.task", values: [done] }]),
+        chain(["it", "task.change", { tasks: "start.task", values: [done()] }]),
       );
       expectRuns(one.of, "failed missing_fields");
       reset();
@@ -519,13 +524,13 @@ describe("required fields", () => {
         chain([
           "it",
           "task.create",
-          { projectId: team.project, title: "x", values: [done] },
+          { projectId: team.project, title: "x", values: [done()] },
         ]),
       );
       expectRuns(made.of, "failed missing_fields");
       reset();
       const filling = await startedBy(
-        chain(search, changing(done, set(at("number"), 2))),
+        chain(search, changing(done(), set(at("number"), 2))),
       );
       expectRuns(filling.of, "done");
       expect(await read(empty)).toMatchObject({ status: here.Erledigt });
