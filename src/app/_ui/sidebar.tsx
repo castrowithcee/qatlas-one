@@ -3,8 +3,11 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState, useSyncExternalStore, type ComponentType } from "react";
+import type { NavAccount } from "./account-menu";
 import { AddBoardSheet, AddFolderSheet, type AddSheetProps } from "./area-add";
 import { BoardLinks, FolderLinks } from "./area-links";
+import { buttonClass } from "./button";
+import { isChatPage, openChatWindow } from "./chat/window-state";
 import { useDragPeek } from "./drag";
 import { CountBadge, CountText } from "./nav-count";
 import {
@@ -226,6 +229,29 @@ function EntryLink({
   );
 }
 
+/** Beside "Chat", to have it in a small window while working elsewhere. */
+function ChatWindowButton({
+  accountId,
+  workspaceId,
+}: {
+  accountId: string;
+  workspaceId: string;
+}) {
+  const t = useTranslations("frame.chatWindow");
+  return (
+    <button
+      type="button"
+      data-chat-window-button
+      aria-label={t("open")}
+      data-tip={t("open")}
+      onClick={() => openChatWindow(accountId, workspaceId)}
+      className={`${buttonClass("quiet", "square")} opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100`}
+    >
+      <Icon name="appWindow" />
+    </button>
+  );
+}
+
 /** Beside a page of working: what is always there, and between it the content of the chosen area. */
 export function Sidebar({
   selected,
@@ -233,7 +259,9 @@ export function Sidebar({
   counts,
   area,
   onSearch,
+  account,
 }: {
+  account: NavAccount;
   selected: NavWorkspace | undefined;
   pathname: string;
   counts: NavCounts;
@@ -249,17 +277,31 @@ export function Sidebar({
   const links = (section: NavEntry["section"]) =>
     navEntries(selected?.id ?? null, selected?.hasPersonal)
       .filter((entry) => entry.section === section && !entry.isInHead)
-      .map((entry) => (
-        <EntryLink
-          key={entry.id}
-          entry={entry}
-          workspaceId={selected?.id ?? null}
-          personalPlaces={selected?.personalPlaces}
-          pathname={pathname}
-          counts={counts}
-          onSearch={onSearch}
-        />
-      ));
+      .map((entry) => {
+        const link = (
+          <EntryLink
+            key={entry.id}
+            entry={entry}
+            workspaceId={selected?.id ?? null}
+            personalPlaces={selected?.personalPlaces}
+            pathname={pathname}
+            counts={counts}
+            onSearch={onSearch}
+          />
+        );
+        if (entry.id !== "chat" || !selected || isChatPage(pathname)) {
+          return link;
+        }
+        return (
+          <div key={entry.id} className="group flex items-center">
+            <div className="min-w-0 flex-1">{link}</div>
+            <ChatWindowButton
+              accountId={account.id}
+              workspaceId={selected.id}
+            />
+          </div>
+        );
+      });
   return (
     <>
       <div className="flex flex-col gap-0.5 p-2 pt-0.5">{links("top")}</div>

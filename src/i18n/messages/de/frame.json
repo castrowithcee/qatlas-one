@@ -289,6 +289,18 @@
       "usedIn": "Verwendet in"
     }
   },
+  "chatWindow": {
+    "open": "Chat im kleinen Fenster öffnen",
+    "label": "Chat",
+    "choose": "Unterhaltung wählen",
+    "channels": "Channels",
+    "direct": "Direktnachrichten",
+    "unread": "{count} ungelesen",
+    "openInChat": "Im Chat öffnen",
+    "close": "Fenster schließen",
+    "loading": "Wird geladen …",
+    "failed": "Der Chat lässt sich gerade nicht laden."
+  },
   "choice": {
     "choose": "{what} wählen",
     "chosen": "Gewählt: {what}",
