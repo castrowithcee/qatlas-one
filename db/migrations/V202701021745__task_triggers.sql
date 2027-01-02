@@ -17,7 +17,8 @@ ALTER TABLE app.automation
   ADD CONSTRAINT automation_trigger_type_check CHECK (trigger_type IN (
     'task.created', 'task.added', 'task.section_entered', 'task.status_changed', 'task.field_changed', 'task.changed',
     'task.commented', 'task.planned_reached', 'task.deadline_reached',
-    'entry.created', 'entry.field_changed', 'entry.choice_changed', 'entry.date_reached', 'entry.button_pressed'));
+    'entry.created', 'entry.changed', 'entry.field_changed', 'entry.choice_changed', 'entry.date_reached',
+    'entry.button_pressed', 'entry.form_submitted'));
 
 -- ------------------------------------------------------------------------------------- dates that a workflow set
 

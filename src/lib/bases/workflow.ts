@@ -51,6 +51,7 @@ export const BASE_WORKFLOW = {
   ],
   steps: [
     { ...TRIGGER, type: "entry.created", settings: [TABLE] },
+    { ...TRIGGER, type: "entry.changed", settings: [TABLE] },
     {
       ...TRIGGER,
       type: "entry.field_changed",
@@ -81,6 +82,7 @@ export const BASE_WORKFLOW = {
       type: "entry.button_pressed",
       settings: [TABLE, field("tableId", "button")],
     },
+    { ...TRIGGER, type: "entry.form_submitted", settings: [TABLE] },
     {
       type: "entry.set_field",
       kind: "action",

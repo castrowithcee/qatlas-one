@@ -112,7 +112,7 @@ export async function loadRules(
       .map((workflow) => ({
         ...entryOf(workflow),
         name: workflow.name,
-        published: workflow.published,
+        published: workflow.isPublished,
       })),
   };
 }

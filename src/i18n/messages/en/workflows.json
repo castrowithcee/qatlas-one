@@ -248,6 +248,15 @@
           }
         }
       },
+      "changed": {
+        "label": "Entry changed",
+        "help": "An entry of the table changes, whatever its fields. What is saved together counts once. Creating the entry does not count.",
+        "settings": {
+          "tableId": {
+            "label": "Table"
+          }
+        }
+      },
       "field_changed": {
         "label": "Field of an entry changed",
         "help": "A field of an entry of the table changes. Creating the entry does not count.",
@@ -264,7 +273,7 @@
           },
           "value": {
             "label": "Value",
-            "help": "Only a change counts after which the field is like that and was not before. Without it every change counts, with null one that empties the field."
+            "help": "Only a change counts after which the field is like that and was not before. Without it every change counts, with null one that empties the field. Of several values a single one counts that is new, of a link the id of its target. Files only take null."
           }
         }
       },
@@ -305,6 +314,15 @@
           },
           "fieldId": {
             "label": "Button"
+          }
+        }
+      },
+      "form_submitted": {
+        "label": "Form submitted",
+        "help": "A form adds an entry to the table: in an app, also without an account, or on a page.",
+        "settings": {
+          "tableId": {
+            "label": "Table"
           }
         }
       },

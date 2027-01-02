@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 import type {
-  BaseAutomationTrigger,
   BaseFailureReason,
+  WorkflowBaseTrigger,
 } from "@/lib/automations/base-rules";
 import {
   checkBaseTrigger,
@@ -188,7 +188,7 @@ async function findField(
   };
 }
 
-const trigger = (type: BaseAutomationTrigger["type"]): StepHandler => ({
+const trigger = (type: WorkflowBaseTrigger["type"]): StepHandler => ({
   knows: (placeId, settings) => {
     const tableId = settings.tableId as string;
     return {
@@ -201,7 +201,7 @@ const trigger = (type: BaseAutomationTrigger["type"]): StepHandler => ({
     const checked = await checkBaseTrigger(client, place, {
       type,
       ...settings,
-    } as BaseAutomationTrigger);
+    } as WorkflowBaseTrigger);
     if ("status" in checked) return { message: checked.message };
     const { tableId, field, value, comparison } = checked.ok;
     return {
@@ -338,10 +338,12 @@ export const BASE_HANDLERS: AreaHandlers = {
   },
   steps: {
     "entry.created": trigger("entry.created"),
+    "entry.changed": trigger("entry.changed"),
     "entry.field_changed": trigger("entry.field_changed"),
     "entry.choice_changed": trigger("entry.choice_changed"),
     "entry.date_reached": trigger("entry.date_reached"),
     "entry.button_pressed": trigger("entry.button_pressed"),
+    "entry.form_submitted": trigger("entry.form_submitted"),
     "entry.set_field": SET_FIELD,
   },
 };

@@ -96,6 +96,7 @@ function changedText(
   const name = fieldName(field);
   if (value === undefined) return `${name} geändert`;
   if (value === null) return `${name} geleert`;
+  if (field && !field.type) return `${name} bekommt eine bestimmte Verknüpfung`;
   const several = field?.type === "multi_select";
   const text = valueText(field, several ? [value] : value);
   if (comparison === "eq") {

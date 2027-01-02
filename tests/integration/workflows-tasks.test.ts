@@ -618,7 +618,7 @@ describe("the former endpoint for rules", () => {
     const none = {
       readOnly: true,
       active: true,
-      published: true,
+      isPublished: true,
       action: null,
     };
     expect(items).toMatchObject([
