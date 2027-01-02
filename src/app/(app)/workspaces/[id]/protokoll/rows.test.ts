@@ -479,6 +479,12 @@ describe("toLogRow", () => {
       "Auslöser: Aufgabe angelegt\nAktion: Person benachrichtigen",
     ]);
     expect(
+      told("settings", "automation", {
+        title: null,
+        after: { trigger: "task.commented" },
+      })[1],
+    ).toBe("Auslöser: Kommentar geschrieben");
+    expect(
       told("settings", "base", {
         title: "Lager",
         before: { protection: "none", timeZone: "Europe/Berlin" },

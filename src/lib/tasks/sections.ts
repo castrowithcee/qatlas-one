@@ -306,7 +306,7 @@ export function getPlacement(
 }
 
 // Both name the project, because not everybody who reads the history sees it.
-const sectionEntry = (
+export const sectionEntry = (
   project: string,
   from: string | null,
   to: string | null,

@@ -247,7 +247,7 @@ export const automationSchema = z.object({
   active: z.boolean(),
   pauseReason: z.enum(AUTOMATION_PAUSE_REASONS).nullable().meta({
     description:
-      "manual: by a manager, also once one changes a halted rule without switching it on. access_lost: the account may not manage the project any more. field_unavailable, project_unavailable, webhook_unavailable: what the rule names is gone, archived or out of reach of the account. Null while active.",
+      "manual: by a manager, also once one changes a halted rule without switching it on. access_lost: the account may not manage the project any more. field_unavailable, project_unavailable, webhook_unavailable, section_unavailable: what the rule names is gone, archived or out of reach of the account. Null while active.",
   }),
   pausedAt: time.nullable(),
   account: z.object({ id: z.uuid(), name: z.string() }).meta({

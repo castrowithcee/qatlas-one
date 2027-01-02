@@ -616,13 +616,14 @@ export async function projectFieldSort(
   return field ? lookupSort(field, "project_id", projectId, parameter) : null;
 }
 
-/** The same for the tasks of a workspace. */
+/** The same for the tasks of a workspace. as: what the join is called, for a query with several. */
 export async function workspaceFieldSort(
   client: Client,
   workspaceId: string,
   fieldId: string,
   taskId: string,
   parameter: Parameter,
+  as = "field_sort",
 ): Promise<(FieldSort & FieldJoin) | null> {
   const field = await taskField(client, { workspaceId }, fieldId);
   if (!field) return null;
@@ -634,9 +635,9 @@ export async function workspaceFieldSort(
     join: `LEFT JOIN (SELECT v.task_id, ${value} AS key
                         FROM ${WORKSPACE_VALUES} v ${join?.(options) ?? ""}
                        WHERE v.definition_id = ${id}
-                       ${field.type === "multi_select" ? "GROUP BY v.task_id" : ""}) field_sort
-             ON field_sort.task_id = ${taskId}`,
-    key: "field_sort.key",
+                       ${field.type === "multi_select" ? "GROUP BY v.task_id" : ""}) ${as}
+             ON ${as}.task_id = ${taskId}`,
+    key: `${as}.key`,
     type,
   };
 }

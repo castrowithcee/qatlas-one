@@ -484,15 +484,32 @@ describe("a template of a project", () => {
       ],
       connections: [{ from: "start", outlet: "next", to: "call" }],
     };
+    const inSection: Workflow = {
+      version: 1,
+      steps: [
+        {
+          ...{ id: "start", type: "task.section_entered" },
+          settings: { sectionId: section },
+        },
+        {
+          ...{ id: "tell", type: "notification.send" },
+          settings: {
+            to: { data: "start.task.assignee" },
+            about: "start.task",
+          },
+        },
+      ],
+      connections: [{ from: "start", outlet: "next", to: "tell" }],
+    };
     const row = (name: string, what: Workflow | null, change: Workflow) =>
       `(${[ws.own, project, ids.member, name]
         .map((one) => `'${one}'`)
         .join(", ")}, ${what ? `'${JSON.stringify(what)}', 1` : "NULL, NULL"},
         '${JSON.stringify(change)}', now(), 'manual')`;
-    const names = "'Nachfassen', 'Mit Webhook', 'Nur Webhook'";
+    const names = "'Nachfassen', 'Mit Webhook', 'Nur Webhook', 'Im Abschnitt'";
     admin(`INSERT INTO app.automation (workspace_id, place_id, account_id, name, ${RULE_COLUMNS}, draft, paused_at, pause_reason) VALUES
   ${row("Nachfassen", published("Prüfen {Name}"), draft)}, ${row("Mit Webhook", published("Melden"), calls)},
-  ${row("Nur Webhook", null, calls)};`);
+  ${row("Nur Webhook", null, calls)}, ${row("Im Abschnitt", inSection, draft)};`);
     try {
       const template = await saved({
         ...{ projectId: project, leaveOut: ["tasks", "pages", "boards"] },
@@ -508,10 +525,14 @@ describe("a template of a project", () => {
       const own = sql(
         `SELECT id FROM app.field_definition WHERE project_id = '${id}' AND name = 'Notiz'`,
       );
+      const room = sql(
+        `SELECT id FROM app.project_section WHERE project_id = '${id}' AND name = 'Rohbau'`,
+      );
       const there = <T>(value: T): T =>
         JSON.parse(
           JSON.stringify(value)
             .replaceAll(project, id)
+            .replaceAll(section, room)
             .replaceAll(field.own, own),
         );
       const found = JSON.parse(
@@ -521,6 +542,10 @@ describe("a template of a project", () => {
       );
       const its = { account: ids.member, number: 1, paused: "manual" };
       expect(found).toEqual([
+        {
+          ...{ ...its, name: "Im Abschnitt", draft: there(draft) },
+          published: there(inSection),
+        },
         {
           ...{ ...its, name: "Mit Webhook", draft: null },
           published: there(published("Melden")),

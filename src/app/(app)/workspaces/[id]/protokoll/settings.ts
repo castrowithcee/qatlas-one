@@ -14,6 +14,7 @@ import {
 import { auditKind } from "@/app/_ui/audit-labels";
 import { COLOR_LABELS } from "@/app/_ui/color";
 import { BASE_FIELD_TYPE_LABELS } from "@/app/_ui/field-type-labels";
+import { workflowTriggerLabel } from "@/app/_ui/rules/workflow-trigger";
 import { COLOR_NAMES, LABELS as SYMBOL_NAMES } from "@/app/_ui/symbol-names";
 import {
   TOKEN_RIGHT_SWITCHES,
@@ -279,7 +280,12 @@ const WORDS: Record<string, [string, Format]> = {
   paused: ["Pausiert", yesNo],
   trigger: [
     "Auslöser",
-    from({ ...rules.TRIGGER_LABELS, ...baseRules.ALL_TRIGGER_LABELS }),
+    (value, inBase) =>
+      from({ ...rules.TRIGGER_LABELS, ...baseRules.TRIGGER_LABELS })(
+        value,
+        inBase,
+      ) ??
+      (typeof value === "string" ? workflowTriggerLabel(value) : undefined),
   ],
   action: [
     "Aktion",

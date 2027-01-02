@@ -70,7 +70,7 @@ export type Setting = { name: string; optional?: true } & (
 
 export type StepData = Typed & {
   name: string;
-  /** The setting that names where the objects are, such as their table. */
+  /** The setting that names where the objects are, such as their table, or an object that is in the same place. */
   of?: string;
   /** In place of type "value": one of what the data that this setting names is a list of. */
   itemOf?: string;

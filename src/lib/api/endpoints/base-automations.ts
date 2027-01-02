@@ -128,7 +128,7 @@ const ruleSchema = automationSchema
       .meta({ description: RUNNING_PART }),
     pauseReason: z.enum(BASE_PAUSE_REASONS).nullable().meta({
       description:
-        "manual: by a manager, also once one changes a halted rule without switching it on. access_lost: the account may not manage the base any more. field_unavailable: a field that the rule names is deleted or cannot be used like this any more. project_unavailable: the project for the new task is gone, archived or out of reach of the account. webhook_unavailable: the webhook is deleted. base_restricted: the rule changes entries, and its account is not on the list of those who may change the base. Null while active.",
+        "manual: by a manager, also once one changes a halted rule without switching it on. access_lost: the account may not manage the base any more. field_unavailable: a field that the rule names is deleted or cannot be used like this any more. project_unavailable: the project for the new task is gone, archived or out of reach of the account. webhook_unavailable: the webhook is deleted. section_unavailable: only of a workflow of a project. base_restricted: the rule changes entries, and its account is not on the list of those who may change the base. Null while active.",
     }),
   });
 

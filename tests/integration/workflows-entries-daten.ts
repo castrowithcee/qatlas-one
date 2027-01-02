@@ -115,11 +115,12 @@ export async function setUpShop() {
 }
 export type Shop = Awaited<ReturnType<typeof setUpShop>>;
 
-/** Makes the account what the role says in the base, or nothing of it. */
+/** Makes the account what the role says in the base or project, or nothing of it. */
 export const grant = (
   place: string,
   who: keyof typeof ids,
   key: string | null,
+  kind: "base" | "project" = "base",
 ) =>
   admin(
     `DELETE FROM app.place_member WHERE place_id = '${place}' AND user_id = '${ids[who]}';
@@ -127,7 +128,7 @@ ${
   key === null
     ? ""
     : `INSERT INTO app.place_member (place_id, workspace_id, kind, user_id, role_id)
-  VALUES ('${place}', '${ws.own}', 'base', '${ids[who]}', ${role(key)});`
+  VALUES ('${place}', '${ws.own}', '${kind}', '${ids[who]}', ${role(key)});`
 }`,
   );
 

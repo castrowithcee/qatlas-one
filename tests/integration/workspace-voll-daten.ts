@@ -168,6 +168,7 @@ INSERT INTO app.field_value (workspace_id, definition_id, type, task_id, option_
 INSERT INTO app.task_import (id, workspace_id, project_id, created_by, source, format_version, task_count, comment_count) VALUES ('${id("task import")}', '${ws}', '${id("project")}', '${member}', 'alt', 1, 1, 0);
 INSERT INTO app.task_import_item (import_id, workspace_id, number, data) VALUES ('${id("task import")}', '${ws}', 1, '{}');
 INSERT INTO app.task_origin (workspace_id, project_id, source, origin_id, task_id) VALUES ('${ws}', '${id("project")}', 'alt', '1', '${id("task")}');
+INSERT INTO app.task_automated_date (task_id, field) VALUES ('${id("task")}', 'deadline');
 INSERT INTO app.deadline_told (task_id, account_id, kind, deadline) VALUES ('${id("task")}', '${member}', 'tomorrow', '2026-01-01');
 INSERT INTO app.saved_view (workspace_id, project_id, name, presentation, options, position) VALUES ('${ws}', '${id("project")}', 'Ansicht', 'list', '{}', 1);
 INSERT INTO app.project_list_view (workspace_id, created_by, name, presentation, options, position) VALUES ('${ws}', '${member}', 'Projekte', 'table', '{}', 1);

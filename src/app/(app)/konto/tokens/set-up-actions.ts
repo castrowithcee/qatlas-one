@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { workflowTriggerLabel } from "@/app/_ui/rules/workflow-trigger";
 import { baseRulesPath, placeSettingsPath } from "@/lib/auth/routes";
 import { listSetUpByToken, type SetUpByToken } from "@/lib/tokens/set-up";
 import * as baseRules from "../../workspaces/[id]/bases/[baseId]/regeln/labels";
@@ -18,12 +19,13 @@ export type SetUpEntry = {
 function entryOf(item: SetUpByToken): SetUpEntry {
   const { place } = item;
   const labels = place.kind === "base" ? baseRules : projectRules;
-  const label = (of: Record<string, string>, key: string) => of[key] ?? key;
+  const label = (of: Record<string, string>, key: string) =>
+    of[key] ?? workflowTriggerLabel(key) ?? key;
   const title =
     item.kind === "webhook"
       ? `Webhook an ${item.url}`
       : item.action === null
-        ? `Workflow: ${label(place.kind === "base" ? baseRules.ALL_TRIGGER_LABELS : projectRules.TRIGGER_LABELS, item.trigger!)}`
+        ? `Workflow: ${label(labels.TRIGGER_LABELS, item.trigger!)}`
         : `Regel: ${label(labels.TRIGGER_LABELS, item.trigger!)}, dann ${label(labels.ACTION_LABELS, item.action)}`;
   const href =
     item.kind === "automation" && place.kind === "base"

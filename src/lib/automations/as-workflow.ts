@@ -12,6 +12,7 @@ import {
   type BaseAutomationTrigger,
 } from "./base-rules";
 import {
+  isDateField,
   TRIGGER_TYPES,
   type AutomationAction,
   type AutomationTrigger,
@@ -169,19 +170,19 @@ function actionOf(
     case `${object}.set_field`: {
       const { [object]: target, ...rest } = settings;
       const value = readValue(rest.value);
-      return target === about && value && "literal" in value
+      return target === about &&
+        value &&
+        "literal" in value &&
+        !(object === "task" && isDateField(rest.field))
         ? ({ type: "set_field", ...rest } as AnyRule["action"])
         : null;
     }
     case "task.create": {
-      const title = titleOf(settings.title, trigger.id, names);
-      return title === null
+      const { projectId, title: text, ...more } = settings;
+      const title = titleOf(text, trigger.id, names);
+      return title === null || Object.keys(more).length > 0
         ? null
-        : {
-            type: "create_task",
-            projectId: settings.projectId as string | null,
-            title,
-          };
+        : { type: "create_task", projectId: projectId as string | null, title };
     }
     case "notification.send": {
       const to = readValue(settings.to);

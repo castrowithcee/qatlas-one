@@ -389,7 +389,10 @@ export function createPlace(
           (one) =>
             carriedWorkflow(one, {
               // What the catalogs do not name is none of the project.
-              idOf: (it) => ids.get(it) ?? (named.has(it) ? undefined : it),
+              idOf: (it) =>
+                ids.get(it) ??
+                sections.get(it) ??
+                (named.has(it) ? undefined : it),
               kindOf: (field) => kindOfType(types.get(field)),
             }),
           omitted,

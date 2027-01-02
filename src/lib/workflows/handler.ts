@@ -37,6 +37,8 @@ export type Found = {
   text: () => Promise<string>;
   /** Of a date: in which time zone a day begins. */
   zone?: string;
+  /** Of an agent its own id, as a field for agents takes it. The value is the account behind it. */
+  key?: string;
   /** Whether it stands for that value, where the same id is not all there is to it. */
   isLike?: (wanted: string) => Promise<boolean>;
 };

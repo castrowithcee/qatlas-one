@@ -64,7 +64,7 @@ describe("the fields of a rule", () => {
     expect(isTriggerField("status")).toBe(false);
     expect(isTriggerField("description")).toBe(false);
     expect(isSettableField("status")).toBe(true);
-    // Reaching a date that a rule set would set off the next one.
+    // Only a workflow that is no rule sets dates.
     expect(isSettableField("deadline")).toBe(false);
     expect(isSettableField("constructor")).toBe(false);
     expect(customFieldId(`customFields.${id.toUpperCase()}`)).toBe(id);
