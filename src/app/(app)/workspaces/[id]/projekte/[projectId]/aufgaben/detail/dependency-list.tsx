@@ -110,7 +110,7 @@ export function DependencyList({
     tasks.length + hidden[direction] > 0 && (
       <section className="flex flex-col gap-1">
         <h4 className="text-muted text-[0.8125rem]">{TITLE[direction]}</h4>
-        <ul className="flex flex-col">
+        <ul data-hover-links className="flex flex-col">
           {tasks.map((other) => (
             <li
               key={other.id}

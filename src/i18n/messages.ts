@@ -4,6 +4,7 @@ import { FALLBACK_LOCALE, type Locale } from "./locales";
 export const MESSAGE_AREAS = [
   "frame",
   "appearance",
+  "cards",
   "connections",
   "tokens",
   "workflows",

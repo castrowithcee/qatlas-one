@@ -112,7 +112,10 @@ function render(
           );
         }
         return mentions[account] ? (
-          <span className="bg-active rounded-control px-1 font-semibold">
+          <span
+            data-hover={`person:${account}`}
+            className="bg-active rounded-control px-1 font-semibold"
+          >
             @{mentions[account]}
           </span>
         ) : (

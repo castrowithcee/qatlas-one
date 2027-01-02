@@ -162,7 +162,11 @@ export function SubtaskList({
           <Notice>{openPartsNote(counts.openSubtasks)}</Notice>
         )}
         {progress && (
-          <ul aria-label="Unteraufgaben" className="flex flex-col">
+          <ul
+            aria-label="Unteraufgaben"
+            data-hover-links
+            className="flex flex-col"
+          >
             {entries.map((entry) => {
               const closed = entry.statusCategory !== "open";
               const row = (

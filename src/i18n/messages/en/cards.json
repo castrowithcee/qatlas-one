@@ -1,0 +1,21 @@
+{
+  "person": "Person",
+  "task": "Task",
+  "agent": "Agent",
+  "agentNamed": "Agent ‘{name}’",
+  "owner": "Belongs to {name}",
+  "guest": "Guest",
+  "copyEmail": "Copy email address",
+  "emailCopied": "Email address copied.",
+  "write": "Send message",
+  "assignee": "Assignee",
+  "deadline": "Deadline",
+  "priority": "Priority",
+  "project": "Project",
+  "priorities": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "urgent": "Urgent"
+  }
+}

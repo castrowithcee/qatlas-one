@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { SafeMarkdown } from "@/app/(app)/workspaces/[id]/projekte/[projectId]/aufgaben/markdown";
-import { actorLabel, Avatar } from "../actor";
+import { actorHover, actorLabel, Avatar } from "../actor";
 import { Button } from "../button";
 import { COPY } from "../copy-link";
 import { Icon } from "../icons";
@@ -356,7 +356,12 @@ export const MessageItem = memo(function MessageItem({
                 : "flex max-w-full flex-wrap items-baseline gap-x-2"
             }
           >
-            <span className="min-w-0 font-semibold wrap-anywhere">{name}</span>
+            <span
+              className="min-w-0 font-semibold wrap-anywhere"
+              {...(message && actorHover(message.author))}
+            >
+              {name}
+            </span>
             {message?.author.agent && !message.author.agent.deleted && (
               <AgentState running={running} id={message.author.agent.id} />
             )}

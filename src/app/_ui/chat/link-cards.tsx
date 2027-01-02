@@ -52,6 +52,8 @@ function Card({
     );
   }
   const { status } = target;
+  const hover =
+    named.kind === "task" ? { "data-hover": `task:${named.id}` } : {};
   const content = (
     <>
       <LinkSign {...named} symbol={target.symbol} />
@@ -80,13 +82,14 @@ function Card({
     </>
   );
   return isStill ? (
-    <span className={card} data-card={named.kind}>
+    <span className={card} data-card={named.kind} {...hover}>
       {content}
     </span>
   ) : (
     <Link
       href={target.href}
       prefetch={false}
+      {...hover}
       className={`${card} hover:border-control`}
       data-card={named.kind}
     >
