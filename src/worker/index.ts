@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { AUDIT_COUNT_JOB } from "@/lib/audit/count";
-import { carryOutNextRun, raiseDueAutomations } from "@/lib/automations";
+import { raiseDueAutomations } from "@/lib/automations";
 import { BASE_CONVERSION_JOB } from "@/lib/bases/conversion-job";
 import { FORMULA_JOB } from "@/lib/bases/formula-results";
 import { BASE_UNDO_JOB } from "@/lib/bases/history-undo-job";
@@ -56,6 +56,7 @@ import {
 } from "@/lib/search/rebuild";
 import { queueSymbolScans } from "@/lib/symbols/scan";
 import { TEMPLATE_USE_JOB } from "@/lib/templates/use-order";
+import { carryOutNextStep } from "@/lib/workflows/run";
 import { WORKSPACE_BEGIN_JOB } from "@/lib/workspaces/begin";
 import { WORKSPACE_PURGE_JOB } from "@/lib/workspaces/purge";
 import {
@@ -352,7 +353,7 @@ async function main(): Promise<void> {
     watchDates("reminders of tokens that end", tellTokenExpiry),
     watchDates("reminders of pages to check again", tellPageReviews),
     watchDates("dates of rules", raiseDueAutomations),
-    carryOut("carrying out rules", carryOutNextRun),
+    carryOut("carrying out workflows", carryOutNextStep),
     carryOut("bases on public pages", makeNextPublicBase),
     watchDates("end of bases on public pages", endInvalidPublicBases),
     watchDates("care for inspections", tendInspections),

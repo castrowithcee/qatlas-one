@@ -36,6 +36,7 @@ import {
   RENAME,
   type Kind,
 } from "./sidebar-actions";
+import { SearchHere } from "./search/search-here";
 import { SymbolButton } from "./symbol-button";
 import { SYMBOL, useSymbolWindow } from "./symbol-window";
 import { newPlaces } from "./templates/new-places";
@@ -268,42 +269,46 @@ export function PlaceHeader({
             {place.archived && <Chip>Archiviert</Chip>}
           </>
         }
+        isShort
         action={
-          view === "chat" ? undefined : view === "files" ||
-            view === "settings" ? (
-            <PlaceActionSlot />
-          ) : view === "tasks" || kind === "base" ? (
-            action
-          ) : view === "boards" ? (
-            canAddPages && (
-              <div className="flex items-start gap-2">
-                <TemplateBoardButton
+          <div className="flex items-center gap-1">
+            <SearchHere place={place} />
+            {view === "chat" ? undefined : view === "files" ||
+              view === "settings" ? (
+              <PlaceActionSlot />
+            ) : view === "tasks" || kind === "base" ? (
+              action
+            ) : view === "boards" ? (
+              canAddPages && (
+                <div className="flex items-start gap-2">
+                  <TemplateBoardButton
+                    workspaceId={workspaceId}
+                    place={{ kind, id: place.id }}
+                    compact
+                  />
+                  <NewBoardButton
+                    workspaceId={workspaceId}
+                    place={{ kind, id: place.id }}
+                    compact
+                  />
+                </div>
+              )
+            ) : (
+              view === "pages" &&
+              canAddPages && (
+                <NewPageButton
                   workspaceId={workspaceId}
                   place={{ kind, id: place.id }}
-                  compact
-                />
-                <NewBoardButton
-                  workspaceId={workspaceId}
-                  place={{ kind, id: place.id }}
-                  compact
-                />
-              </div>
-            )
-          ) : (
-            view === "pages" &&
-            canAddPages && (
-              <NewPageButton
-                workspaceId={workspaceId}
-                place={{ kind, id: place.id }}
-                title="Seite anlegen"
-                onRefused={(message) => tell("error", message)}
-                className={buttonClass("primary", "compact")}
-              >
-                <Icon name="plus" />
-                <span className="max-md:sr-only">Seite</span>
-              </NewPageButton>
-            )
-          )
+                  title="Seite anlegen"
+                  onRefused={(message) => tell("error", message)}
+                  className={buttonClass("primary", "compact")}
+                >
+                  <Icon name="plus" />
+                  <span className="max-md:sr-only">Seite</span>
+                </NewPageButton>
+              )
+            )}
+          </div>
         }
       />
       {notice?.path === pathname && (

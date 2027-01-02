@@ -228,6 +228,36 @@ describe("withActingAccount", () => {
     ]);
   });
 
+  it("takes back what is only tried, within a larger transaction too", async () => {
+    const { db, calls } = await load();
+    const actor = { accountId: account };
+    const operation = (name: string) =>
+      db.withActingAccount(actor, async (client) => {
+        await db.runAtEnd(client, async () => {
+          await client.query(`END-${name}`);
+        });
+        await client.query(name);
+      });
+    await db.withSharedTransaction(actor, async () => {
+      await operation("ONE");
+      await db.withRollback(actor, () => operation("TRIED"));
+      await operation("TWO");
+      await expect(
+        db.withRollback(actor, async () => {
+          throw new Error("later");
+        }),
+      ).rejects.toThrow("later");
+    });
+    const undone = (work: string[]) => [
+      ...["SAVEPOINT taken_back", ...work],
+      "ROLLBACK TO SAVEPOINT taken_back",
+    ];
+    expect(calls.map(([text]) => text).slice(2)).toEqual([
+      ...["ONE", ...undone(["TRIED"]), "TWO", ...undone([])],
+      ...["END-ONE", "END-TWO", "COMMIT"],
+    ]);
+  });
+
   it("rolls the joined work back with the shared transaction", async () => {
     const { db, calls } = await load();
     const actor = { accountId: account };

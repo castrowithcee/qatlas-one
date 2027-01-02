@@ -59,7 +59,7 @@ test("finds somebody by typing, writes in private and hides it until the next me
     dialog.getByRole("combobox", { name: "Alles durchsuchen" }),
   ).toBeFocused();
   await page.keyboard.type(colleague.name.slice(0, 4));
-  await expect(dialog.getByRole("option").first()).toContainText(
+  await expect(dialog.getByRole("option", { selected: true })).toContainText(
     "Nachricht schreiben",
   );
   await page.keyboard.press("Enter");

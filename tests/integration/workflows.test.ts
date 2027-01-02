@@ -202,13 +202,16 @@ describe("a draft", () => {
       });
       const read = await got(getWorkflow(member, place, made.id), "ok");
       expect(read.document).toEqual(several());
-      const refused = await got(
-        publishWorkflow(member, place, made.id, 1),
-        "incomplete",
-      );
-      expect(refused.findings.map(({ code }) => code)).toContain(
-        place.kind === "project" ? "not_runnable" : "wrong_place",
-      );
+      // Its trigger is one of a project.
+      if (place !== project) {
+        const refused = await got(
+          publishWorkflow(member, place, made.id, 1),
+          "incomplete",
+        );
+        expect(refused.findings.map(({ code }) => code)).toContain(
+          "wrong_place",
+        );
+      }
       await got(switchWorkflow(member, place, made.id, true, 1), "unpublished");
     }
     expect(

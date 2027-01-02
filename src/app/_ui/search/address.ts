@@ -1,6 +1,7 @@
 import type { PeopleChoice } from "../people-search";
 import type {
   ChannelChoice,
+  PageChoice,
   SearchChoices,
   SearchCount,
   SearchFilter,
@@ -128,6 +129,8 @@ export const countText = ({ count, more }: SearchCount) =>
 export const PERSON = "person";
 export const LABEL = "etikett";
 export const CHANNEL = "channel";
+/** A page with all below it. Chosen only at the page itself. */
+export const BELOW_PAGE = "page";
 export const PERIOD = "zeitraum";
 export const STATE = "zustand";
 export const ARCHIVED = "archiviert";
@@ -176,6 +179,7 @@ export function searchGroups(
   /** Those that the address names, as far as the account may filter by them. */
   people: { id: string; name: string }[],
   channels: ChannelChoice[] = [],
+  pages: PageChoice[] = [],
 ): SearchGroup[] {
   const workspaceOf = (id: string) =>
     workspaces.length > 1
@@ -210,6 +214,20 @@ export function searchGroups(
         ),
       ],
     },
+    ...(pages.length > 0
+      ? [
+          {
+            id: BELOW_PAGE,
+            name: "Seite",
+            icon: "page" as const,
+            options: pages.map(({ id, name }) => ({
+              id,
+              name,
+              detail: "mit Unterseiten",
+            })),
+          },
+        ]
+      : []),
     {
       id: PERSON,
       name: "Person",
@@ -349,7 +367,11 @@ export function searchFilter(
     days === undefined ? undefined : utcDay(Date.parse(today) - days * DAY_MS);
   return {
     deleted,
-    archived: deleted ? undefined : filters[STATE]?.[0] === ARCHIVED,
+    // A page is where it is, archived with its place or not.
+    archived:
+      deleted || (filters[BELOW_PAGE] && !filters[STATE])
+        ? undefined
+        : filters[STATE]?.[0] === ARCHIVED,
     workspace: filters.workspace,
     place: filters.ort?.filter((id) => id !== SHARED),
     shared: filters.ort?.includes(SHARED),
@@ -357,6 +379,7 @@ export function searchFilter(
     agent: filters.agent,
     label: filters[LABEL],
     channel: filters[CHANNEL],
+    page: filters[BELOW_PAGE],
     kind: kindsOf(tab, deleted),
     from: ago(period?.from),
     until: ago(period?.until),

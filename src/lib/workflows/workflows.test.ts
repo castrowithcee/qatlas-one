@@ -8,10 +8,8 @@ import {
   MAX_FINDINGS,
   TIME_UNITS,
 } from "./check";
-import { CONTROL_WORKFLOW } from "./control";
 import { dataInText, readDataPath, readValue } from "./data";
 import { createDirectory, EVERYWHERE, ONE_WAY } from "./directory";
-import { checkForPublishing } from "./publishing";
 import {
   EMPTY_WORKFLOW,
   MAX_STEPS,
@@ -19,6 +17,7 @@ import {
   readWorkflow,
   type Workflow,
 } from "./schema";
+import { WORKFLOW_REASONS } from "./reasons";
 import {
   describeDirectory,
   describeFindings,
@@ -521,25 +520,94 @@ describe("a further area", () => {
   });
 });
 
-describe("publishing", () => {
-  const publish = (it: Workflow) =>
-    checkForPublishing(it, "base").map(({ code, stepId }) => [code, stepId]);
-
-  it("takes what a rule can do", () => {
-    expect(publish(workflow([TRIGGER, MARK], "start > mark"))).toEqual([]);
-  });
-
-  it("refuses what nothing carries out yet, at each step", () => {
-    for (const { type } of CONTROL_WORKFLOW.steps) {
-      const found = publish(workflow([TRIGGER, ["a", type]], "start > a"));
-      expect(found.map(([, step]) => step)).toContain("a");
-    }
-    expect(publish(REORDER)).toEqual(
-      ["low", "order", "tell", "mark"].map((id) => ["not_runnable", id]),
+describe("what data is compared with", () => {
+  const TASK_TRIGGER: [string, string] = ["start", "task.created"];
+  const compared = (data: string, comparison: string, value: unknown) =>
+    check(
+      workflow(
+        [
+          TASK_TRIGGER,
+          [
+            "a",
+            "flow.if",
+            {
+              match: "all",
+              conditions: [{ data, comparison, values: [value] }],
+            },
+          ],
+        ],
+        "start > a",
+      ),
+      "project",
     );
-    expect(
-      publish(workflow([TRIGGER, TASK, TELL], "start > order", "order > tell")),
-    ).toEqual([["not_runnable", "tell"]]);
+
+  it("has to be of its type, as far as that is known", () => {
+    for (const [field, comparison, value] of [
+      ["title", "contains", "x"],
+      ["title", "eq", null],
+      ["deadline", "lt", "2027-01-31"],
+      ["deadline", "gte", "2027-01-31T08:00:00Z"],
+      ["deadline", "lt", { data: "start.day" }],
+      ["milestone", "eq", true],
+      ["labels", "eq", KIND],
+      ["assignee", "ne", null],
+      [`customFields.${KIND}`, "lt", 5],
+      [`customFields.${KIND}`, "contains", "x"],
+    ] as const) {
+      expect(
+        compared(`start.task.${field}`, comparison, value),
+        `${field} ${comparison}`,
+      ).toEqual([]);
+    }
+    for (const [field, comparison, value] of [
+      ["title", "lt", "x"],
+      ["priority", "gt", "low"],
+      ["assignee", "contains", "x"],
+      ["milestone", "gte", true],
+      ["labels", "contains", "x"],
+    ] as const) {
+      expect(
+        compared(`start.task.${field}`, comparison, value),
+        `${field} ${comparison}`,
+      ).toEqual([`unfit_comparison a conditions ${comparison}`]);
+    }
+    for (const [field, value] of [
+      ["deadline", "soon"],
+      ["milestone", "true"],
+      ["title", 5],
+    ] as const) {
+      expect(compared(`start.task.${field}`, "eq", value), field).toEqual([
+        "invalid_setting a conditions",
+      ]);
+    }
+  });
+});
+
+describe("a step after both ways of a repetition", () => {
+  const both = (...connections: string[]) =>
+    check(
+      workflow(
+        [
+          TRIGGER,
+          ["loop", "flow.each", { list: "start.entry" }],
+          ["in", "task.create", { projectId: PROJECT, title: "x" }],
+          ["after", "task.create", { projectId: PROJECT, title: "x" }],
+        ],
+        "start > loop",
+        "loop.each > in",
+        ...connections,
+      ),
+    ).filter((found) => found.startsWith("in_and_after"));
+
+  it("is told, as nobody could say how often it comes", () => {
+    expect(both("loop.done > after")).toEqual([]);
+    expect(both("loop.done > after", "in > after")).toEqual([
+      "in_and_after after",
+    ]);
+    expect(both("loop.done > in", "in > after")).toEqual([
+      "in_and_after in",
+      "in_and_after after",
+    ]);
   });
 });
 
@@ -611,6 +679,7 @@ describe("the texts", () => {
       for (const code of FINDING_CODES) {
         t(`findings.${code}`, { setting: "", value: "", outlets: "" });
       }
+      for (const reason of WORKFLOW_REASONS) t(`reasons.${reason}`);
       expect(missing).toEqual([]);
       // Plain data, as the API answers with it.
       expect(JSON.parse(JSON.stringify(described))).toEqual(described);

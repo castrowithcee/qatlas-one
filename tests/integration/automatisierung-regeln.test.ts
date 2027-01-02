@@ -852,7 +852,7 @@ describe("a crash of the worker", () => {
          EXECUTE FUNCTION app.${hold}()`,
     );
     const holder = psqlConnection("postgres");
-    const waiting = `FROM pg_stat_activity WHERE wait_event = 'advisory' AND query LIKE '%finish_automation_run%'`;
+    const waiting = `FROM pg_stat_activity WHERE wait_event = 'advisory' AND query LIKE '%note_automation_step%'`;
     try {
       const locked = new Promise<void>((resolve) =>
         holder.stdout!.on("data", (data) => {

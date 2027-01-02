@@ -286,6 +286,7 @@ describe("TOON", () => {
     const baseWebhook = randomUUID();
     const template = randomUUID();
     const automation = randomUUID();
+    const automationRun = randomUUID();
     const baseAutomation = randomUUID();
     const executedImport = randomUUID();
     const pageImport = randomUUID();
@@ -522,8 +523,9 @@ INSERT INTO app.webhook_delivery (webhook_id, workspace_id, event, status) VALUE
   ('${webhook}', '${data[0]!.id}', 'webhook.test', 'failed'), ('${baseWebhook}', '${data[0]!.id}', 'webhook.test', 'failed');
 INSERT INTO app.automation (id, workspace_id, place_id, account_id, ${RULE_COLUMNS}, paused_at, pause_reason)
   VALUES ('${automation}', '${data[0]!.id}', '${projects[0]}', '${ids.u}', ${ruleValues({ trigger: { type: "task.created" }, action: { type: "notify", accountId: null } })}, now(), 'manual');
-INSERT INTO app.automation_run (automation_id, workspace_id, object_type, object_id, occasion, happened_at, status, finished_at)
-  VALUES ('${automation}', '${data[0]!.id}', 'task', '${task}', 'day:2090-01-01', now(), 'done', now());
+INSERT INTO app.automation_run (id, automation_id, workspace_id, object_type, object_id, occasion, happened_at, status, finished_at)
+  VALUES ('${automationRun}', '${automation}', '${data[0]!.id}', 'task', '${task}', 'day:2090-01-01', now(), 'done', now());
+INSERT INTO app.automation_run_step (run_id, n, step_id, status, started_at, finished_at) VALUES ('${automationRun}', 1, 'trigger', 'done', now(), now());
 INSERT INTO app.automation (id, workspace_id, place_id, account_id, ${RULE_COLUMNS}, paused_at, pause_reason)
   VALUES ('${baseAutomation}', '${data[0]!.id}', '${base}', '${ids.u}', ${ruleValues({ trigger: { type: "entry.created", tableId: table }, action: { type: "notify", accountId: ids.u } })}, now(), 'manual');
 INSERT INTO app.automation_run (automation_id, workspace_id, object_type, object_id, occasion, happened_at, status, finished_at)
@@ -675,6 +677,7 @@ INSERT INTO app.chat_inbox_entry (message_id, agent_id, workspace_id, channel_id
           .replace("{blockId}", appBlock)
           .replace("{boardId}", board)
           .replace("{workflowId}", automation)
+          .replace("{runId}", automationRun)
           .replace("{number}", "1")
           .replace("{groupId}", group)
           .replace("{accountId}", ids.u)
@@ -731,7 +734,9 @@ INSERT INTO app.chat_inbox_entry (message_id, agent_id, workspace_id, channel_id
             );
       // Versions and the pages of an import are told apart by their number, mapped values by their name.
       const key =
-        /\/versions$|\/(page|base)-imports\/.+\/(preview|execution)$/.test(path)
+        /\/versions$|\/runs\/[^/]+\/steps$|\/(page|base)-imports\/.+\/(preview|execution)$/.test(
+          path,
+        )
           ? "number"
           : /\/history\/.+\/entries$|\/entries\/.+\/history$/.test(path)
             ? "operationId"
