@@ -27,17 +27,21 @@ export const scopeParams = (
 ): Record<string, string> =>
   scope ? { [scope.kind]: scope.id } : { archived: "false" };
 
-const ASKED = "qatlas-one:search";
-type Asked = CustomEvent<SearchScope>;
+let opener: ((scope: SearchScope) => void) | undefined;
+let early: SearchScope | undefined;
 
 /** Opens the quick search for a scope, from wherever it is offered. */
-export const askToSearch = (scope: SearchScope) =>
-  void window.dispatchEvent(new CustomEvent(ASKED, { detail: scope }));
+export function askToSearch(scope: SearchScope) {
+  if (opener) opener(scope);
+  // A link may take a click before the effects of the frame have run.
+  else early = scope;
+}
 
 export function onSearchAsked(open: (scope: SearchScope) => void) {
-  const listener = (event: Event) => open((event as Asked).detail);
-  window.addEventListener(ASKED, listener);
-  return () => window.removeEventListener(ASKED, listener);
+  opener = open;
+  if (early) open(early);
+  early = undefined;
+  return () => void (opener = undefined);
 }
 
 let here: SearchScope | undefined;
