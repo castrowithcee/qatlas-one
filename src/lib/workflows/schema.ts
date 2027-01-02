@@ -127,6 +127,17 @@ export const EMPTY_WORKFLOW: Workflow = {
   connections: [],
 };
 
+/** The same with its trigger as the first step, where the database looks for it. */
+export const triggerFirst = (
+  workflow: Workflow,
+  isTrigger: (type: string) => boolean,
+): Workflow => ({
+  ...workflow,
+  steps: workflow.steps.toSorted(
+    (a, b) => Number(isTrigger(b.type)) - Number(isTrigger(a.type)),
+  ),
+});
+
 /** Why something is no workflow at all, not even an unfinished one. */
 export type WorkflowIssue = {
   stepId: string | null;

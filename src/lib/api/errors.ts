@@ -301,12 +301,12 @@ export const errors = {
     new ApiError({
       status: 422,
       code: "workflow_incomplete",
-      message: `The workflow cannot be published: ${findings
+      message: `The workflow is not complete: ${findings
         .map(({ stepId, message }) =>
           stepId === null ? message : `Step '${stepId}': ${message}`,
         )
         .join(" ")}`,
-      next: "Change the document as workflowFindings say and publish it again.",
+      next: "Change the document as workflowFindings say, then try again.",
       workflowFindings: findings,
     }),
   /** taskId: null when the account does not see it. */

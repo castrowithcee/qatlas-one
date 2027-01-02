@@ -11,6 +11,7 @@ import {
 import {
   DESCRIPTION_MAX_LENGTH,
   PRIORITIES,
+  PRIORITY_LABELS,
   TITLE_MAX_LENGTH,
   type Priority,
   type TaskDate,
@@ -99,13 +100,7 @@ export function withDuties(
 export const labelOf = ({ label, duty }: Control) =>
   duty ? `${label} (${duty})` : label;
 
-export const PRIORITY_LABELS: Record<Priority, string> = {
-  none: "Keine",
-  low: "Niedrig",
-  medium: "Mittel",
-  high: "Hoch",
-  urgent: "Dringend",
-};
+export { PRIORITY_LABELS };
 
 /** Its look, as a value and in a choice. */
 export const PRIORITY_TONES = {

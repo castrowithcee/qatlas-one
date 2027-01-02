@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { requireInstanceAdmin } from "@/lib/auth/page";
 import { readInstanceSetting } from "@/lib/instance-settings";
@@ -18,6 +19,8 @@ import { ApiLimitsForm } from "./api-limits-form";
 import { NetworksForm } from "./networks-form";
 import { SwitchRow, WindowRow } from "./rows";
 import { StreamLimitsForm } from "./stream-limits-form";
+import { workflowLimitTexts } from "./workflow-limits";
+import { WorkflowLimitsForm } from "./workflow-limits-form";
 
 export const metadata: Metadata = { title: "Einstellungen – Qatlas One" };
 
@@ -32,7 +35,9 @@ export default async function InstanceSettingsPage() {
   const releases = await readInstanceSetting("release_check.enabled");
   const streams = await readInstanceSetting("sync.stream_limits");
   const limits = await readInstanceSetting("api.limits");
+  const workflows = await readInstanceSetting("workflows.limits");
   const backup = await readInstanceSetting("backup.external");
+  const t = await getTranslations("workflows.limits");
   return (
     <AppPage title="Einstellungen">
       <Group title="Aufbewahrung und Sicherung">
@@ -88,10 +93,7 @@ export default async function InstanceSettingsPage() {
           />
         </WindowRow>
       </Group>
-      <Group
-        title="Grenzen"
-        hint="Damit ein Agent die anderen nicht ausbremst."
-      >
+      <Group title="Grenzen" hint="Damit keiner die anderen ausbremst.">
         <WindowRow
           title="Anfragen"
           window="Grenzen für Anfragen"
@@ -110,6 +112,20 @@ export default async function InstanceSettingsPage() {
             account={String(streams.value.account)}
             token={String(streams.value.token)}
             version={streams.version}
+          />
+        </WindowRow>
+        <WindowRow
+          title={t("title")}
+          window={t("window")}
+          hint={t("summary", { steps: workflows.value.steps })}
+        >
+          <WorkflowLimitsForm
+            values={workflowLimitTexts((name) => workflows.value[name])}
+            version={workflows.version}
+            texts={{
+              ...workflowLimitTexts((name) => t(name)),
+              ...{ hint: t("hint"), save: t("save") },
+            }}
           />
         </WindowRow>
       </Group>

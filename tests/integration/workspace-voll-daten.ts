@@ -289,7 +289,8 @@ INSERT INTO app.public_base (id, workspace_id, share_id, place_id, page_id, base
   ('${id("public base")}', '${ws}', '${id("public share")}', '${id("teamspace")}', '${id("page")}', '${id("base")}', '${id("table")}', '{}', '', '${owner}');
 INSERT INTO app.automation (id, workspace_id, place_id, account_id, ${RULE_COLUMNS}) VALUES ('${id("automation")}', '${ws}', '${id("project")}', '${member}', ${ruleValues({ trigger: { type: "task.created" }, action: { type: "notify", accountId: null } })});
 INSERT INTO app.automation_version (automation_id, workspace_id, number, document) SELECT id, workspace_id, 2, published FROM app.automation WHERE id = '${id("automation")}';
-INSERT INTO app.automation_run (automation_id, workspace_id, object_type, object_id, occasion, happened_at, status, finished_at) VALUES ('${id("automation")}', '${ws}', 'task', '${id("task")}', 'day:2026-01-01', now(), 'done', now());
+INSERT INTO app.automation_run (id, automation_id, workspace_id, object_type, object_id, occasion, happened_at, status, finished_at) VALUES ('${id("run")}', '${id("automation")}', '${ws}', 'task', '${id("task")}', 'day:2026-01-01', now(), 'done', now());
+INSERT INTO app.automation_run_step (run_id, n, step_id, status, started_at, finished_at) VALUES ('${id("run")}', 1, 'trigger', 'done', now(), now());
 INSERT INTO app.webhook (id, workspace_id, project_id, account_id, url, events, secret) VALUES ('${id("webhook")}', '${ws}', '${id("project")}', '${member}', 'https://example.org/', '{task.created}', '${id("webhook")}');
 INSERT INTO app.webhook_delivery (webhook_id, workspace_id, event, status) VALUES ('${id("webhook")}', '${ws}', 'task.created', 'delivered');
 INSERT INTO app.inspection_setting (workspace_id, key, value) VALUES ('${ws}', 'keep_months', 'unlimited');

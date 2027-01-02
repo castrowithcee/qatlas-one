@@ -206,19 +206,11 @@ export function checkTitleTemplate(
       };
 }
 
-/** The title of a new task. What is put in is never read for placeholders, and the end is cut off if need be. */
-export function fillTitle(
-  template: string,
-  values: Record<string, string>,
-): string {
-  return template
-    .replace(
-      new RegExp(`\\{(${Object.keys(values).join("|")})\\}`, "g"),
-      (_, name: string) => values[name]!,
-    )
+/** The title of a new task from a text with everything put in: one line, and the end is cut off if need be. */
+export const fitTitle = (text: string): string =>
+  text
     .trim()
     .replace(/\s+/g, " ")
     .slice(0, TITLE_MAX_LENGTH)
     .replace(/[\uD800-\uDBFF]$/, "")
     .trimEnd();
-}

@@ -1,7 +1,5 @@
 import type { PoolClient } from "pg";
-import { ruleOfWorkflow, workflowOfRule } from "@/lib/automations/as-workflow";
 import type { InvalidAutomation } from "@/lib/automations/check";
-import { checkRule } from "@/lib/automations/check-rule";
 import { isId, type AutomationPauseReason } from "@/lib/automations/rules";
 import type { Actor } from "@/lib/auth/actor";
 import type { Protected } from "@/lib/bases/shared";
@@ -10,9 +8,9 @@ import { lockVersion, type VersionConflict } from "@/lib/db/version";
 import type { PlaceKind } from "@/lib/permissions";
 import { holdLists } from "@/lib/tasks/lists";
 import { instant, personSql } from "@/lib/tasks/sql";
-import type { Finding } from "./check";
 import { WORKFLOW_DIRECTORY } from "./areas";
-import { checkForPublishing } from "./publishing";
+import { checkWorkflow, type Finding } from "./check";
+import { checkSteps } from "./check-steps";
 import type { Workflow } from "./schema";
 import {
   insertWorkflow,
@@ -95,7 +93,7 @@ export const toState = ({ stepTypes, ...row }: StateRow): WorkflowState => ({
   trigger: triggerOfTypes(stepTypes),
 });
 
-async function selectState(
+export async function selectState(
   client: PoolClient,
   placeId: string,
   id: string,
@@ -117,12 +115,12 @@ async function told(
   return {
     workflow,
     document: await withoutHidden(client, stored),
-    findings: checkForPublishing(stored, workflow.placeKind),
+    findings: checkWorkflow(stored, workflow.placeKind, WORKFLOW_DIRECTORY),
   };
 }
 
 type Documents = { published: Workflow | null; draft: Workflow | null };
-const selectDocuments = async (
+export const selectDocuments = async (
   client: PoolClient,
   id: string,
 ): Promise<Documents> =>
@@ -365,16 +363,12 @@ export async function addCopiedWorkflow(
     if (await refuseWorkflows(client, kind, placeId, "write")) return nothing;
     await holdLists(client, placeId);
     const place = await selectPlace(client, placeId);
-    const rule =
-      published && checkForPublishing(published, kind).length === 0
-        ? ruleOfWorkflow(published)
+    const checked =
+      published &&
+      checkWorkflow(published, kind, WORKFLOW_DIRECTORY).length === 0
+        ? await checkSteps({ client, actor, place }, published)
         : null;
-    const parts = { trigger: true, action: true, reach: true };
-    const checked = rule && (await checkRule(client, place, rule, parts));
-    const usable =
-      checked && "ok" in checked
-        ? workflowOfRule(checked.ok, published!)
-        : null;
+    const usable = checked && "ok" in checked ? checked.ok : null;
     if ((!usable && !draft) || (await isFull(client, placeId))) return nothing;
     const id = await insertWorkflow(client, actor, place, {
       name,
@@ -470,12 +464,7 @@ export async function publishWorkflow(
   id: string,
   version: number,
 ): Promise<PublishWorkflowResult> {
-  let steps: Workflow["steps"] = [];
-  const unusable = ({ field, message }: InvalidAutomation) => ({
-    status: "unusable" as const,
-    stepId: steps[field === "trigger" ? 0 : 1]!.id,
-    message,
-  });
+  let triggerId = "";
   const result = await changing(
     actor,
     place,
@@ -484,31 +473,28 @@ export async function publishWorkflow(
     async (client, before): Promise<PublishWorkflowResult> => {
       const { draft: document } = await selectDocuments(client, id);
       if (!document) return { status: "no_draft" };
-      const findings = checkForPublishing(document, place.kind);
+      const findings = checkWorkflow(document, place.kind, WORKFLOW_DIRECTORY);
       if (findings.length > 0) {
         return { status: "incomplete", findings, document };
       }
-      const active = before.published === null || before.active;
-      // The trigger first, as the database expects it.
-      const rule = ruleOfWorkflow(document)!;
-      steps = workflowOfRule(rule, document).steps;
-      const checked = await checkRule(
-        client,
-        await selectPlace(client, place.id),
-        rule,
-        { trigger: true, action: true, reach: active },
+      const checked = await checkSteps(
+        { client, actor, place: await selectPlace(client, place.id) },
+        document,
       );
-      if ("status" in checked) return unusable(checked);
+      if (!("ok" in checked)) return { status: "unusable", ...checked };
+      triggerId = checked.ok.steps[0]!.id;
       await updateWorkflow(client, actor, id, {
-        published: workflowOfRule(checked.ok, document),
-        active,
+        published: checked.ok,
+        active: before.published === null || before.active,
       });
       const workflow = (await selectState(client, place.id, id))!;
       return { status: "published", workflow };
     },
   );
   // The button got another workflow.
-  return result.status === "invalid" ? unusable(result) : result;
+  return result.status === "invalid"
+    ? { status: "unusable", stepId: triggerId, message: result.message }
+    : result;
 }
 
 export type SwitchWorkflowResult =
@@ -533,18 +519,12 @@ export function switchWorkflow(
       const { published } = await selectDocuments(client, id);
       if (!published) return { status: "unpublished" };
       if (active) {
-        // With a token what runs is checked like something new: somebody who may do more can have chosen it.
-        const checked = await checkRule(
-          client,
-          await selectPlace(client, place.id),
-          ruleOfWorkflow(published)!,
-          { trigger: false, action: actor.tokenId !== undefined, reach: true },
+        // Somebody else can have chosen what it names, or it is gone by now.
+        const checked = await checkSteps(
+          { client, actor, place: await selectPlace(client, place.id) },
+          published,
         );
-        if ("status" in checked) {
-          const at = checked.field === "trigger" ? 0 : 1;
-          const stepId = published.steps[at]!.id;
-          return { status: "unusable", stepId, message: checked.message };
-        }
+        if (!("ok" in checked)) return { status: "unusable", ...checked };
       }
       await updateWorkflow(client, actor, id, { active });
       const workflow = (await selectState(client, place.id, id))!;

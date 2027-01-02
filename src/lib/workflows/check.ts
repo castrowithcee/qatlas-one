@@ -15,6 +15,7 @@ import {
   type StepType,
   type Typed,
 } from "./directory";
+import { isComparable, takesComparison } from "./found";
 import { createGraph } from "./graph";
 import { NAME, type Workflow, type WorkflowStep } from "./schema";
 
@@ -42,8 +43,10 @@ export const FINDING_CODES = [
   "unavailable_data",
   /** It is known there, but not what this setting takes. */
   "unfit_data",
-  /** It is complete, but nothing carries it out yet. */
-  "not_runnable",
+  /** The data is none that compares like that. */
+  "unfit_comparison",
+  /** It follows both on a pass of a repetition and after the repetition. */
+  "in_and_after",
 ] as const;
 export type FindingCode = (typeof FINDING_CODES)[number];
 
@@ -59,7 +62,7 @@ export type Finding = {
 /** More of them than one workflow lets a person read only cost whoever asks. */
 export const MAX_FINDINGS = 200;
 
-const conditionsSchema = z
+export const conditionsSchema = z
   .array(
     z
       .strictObject({
@@ -78,7 +81,7 @@ const conditionsSchema = z
   .max(MAX_CONDITIONS);
 /** As many ways as somebody can tell apart on a canvas. */
 export const MAX_CASES = 50;
-const casesSchema = z
+export const casesSchema = z
   .array(
     z.strictObject({
       outlet: z.string().regex(NAME),
@@ -87,7 +90,7 @@ const casesSchema = z
   )
   .max(MAX_CASES);
 export const TIME_UNITS = ["minutes", "hours", "days", "weeks"] as const;
-const durationSchema = z.strictObject({
+export const durationSchema = z.strictObject({
   amount: z.int().min(1).max(10_000),
   unit: z.enum(TIME_UNITS),
 });
@@ -137,6 +140,9 @@ export function checkWorkflow(
     triggers.length > 0 ? triggers : steps.filter(({ id }) => !followed.has(id))
   ).map(({ id }) => id);
   const graph = createGraph(workflow, starts);
+  const repetitions = steps
+    .filter(({ id }) => types.get(id)?.data.some(({ itemOf }) => itemOf))
+    .map(({ id }) => id);
 
   /** What is at the path, null after telling what is wrong with it. */
   const resolve = (
@@ -198,9 +204,9 @@ export function checkWorkflow(
     fits: (found: Typed) => boolean,
   ) => {
     const found = resolve(raw, at, setting);
-    if (found && !fits(found)) {
-      add("unfit_data", at.id, setting, String(raw));
-    }
+    if (!found || fits(found)) return found;
+    add("unfit_data", at.id, setting, String(raw));
+    return null;
   };
   const isOneOf =
     (...wanted: string[]) =>
@@ -216,6 +222,28 @@ export function checkWorkflow(
     if (!value) add("invalid_setting", at.id, setting);
     else if ("data" in value) expect(value.data, at, setting, isValue);
     else if ("text" in value) checkText(value.text, at, setting);
+  };
+
+  /** Values that something is compared with. */
+  const checkWanted = (
+    values: unknown[],
+    found: Typed | null,
+    at: WorkflowStep,
+    setting: string,
+  ) => {
+    for (const raw of values) {
+      checkValue(raw, at, setting);
+      const value = readValue(raw);
+      if (
+        found &&
+        value &&
+        "literal" in value &&
+        value.literal !== null &&
+        !isComparable(found.type, value.literal)
+      ) {
+        add("invalid_setting", at.id, setting);
+      }
+    }
   };
 
   const checkSetting = (setting: Setting, raw: unknown, at: WorkflowStep) => {
@@ -266,9 +294,12 @@ export function checkWorkflow(
       case "conditions": {
         const parsed = conditionsSchema.safeParse(raw);
         if (!parsed.success) return invalid();
-        for (const { data, values } of parsed.data) {
-          expect(data, at, name, isValue);
-          for (const value of values) checkValue(value, at, name);
+        for (const { data, comparison, values } of parsed.data) {
+          const found = expect(data, at, name, isValue);
+          if (found && !takesComparison(found, comparison)) {
+            add("unfit_comparison", at.id, name, comparison);
+          }
+          checkWanted(values, found, at, name);
         }
         return;
       }
@@ -278,8 +309,12 @@ export function checkWorkflow(
         if (!parsed.success || new Set(outlets).size < outlets.length) {
           return invalid();
         }
+        const of = at.settings[setting.of];
+        // What is wrong with that one is told there, and once.
+        const source =
+          typeof of === "string" ? resolve(of, at, setting.of) : null;
         for (const { values } of parsed.data) {
-          for (const value of values) checkValue(value, at, name);
+          checkWanted(values, source, at, name);
         }
         return;
       }
@@ -305,6 +340,9 @@ export function checkWorkflow(
       }
     }
     if (graph.isInCircle(id)) add("circle", id);
+    else if (repetitions.some((each) => graph.isInAndAfter(each, id))) {
+      add("in_and_after", id);
+    }
     if (triggers.length > 0 && !graph.reachable.has(id)) add("unreachable", id);
     if (!type) {
       add("unknown_step", id, null, step.type);
