@@ -309,7 +309,10 @@ export function watchHoverCards(
     resize: close,
   };
 
-  const unclaim = claimHover((element) => findHoverTarget(element) !== null);
+  const unclaim = claimHover((element) => {
+    const target = findHoverTarget(element)?.target;
+    return target?.kind === "agent" || (!!target && addressOf(target) !== null);
+  });
   const entries = Object.entries(listeners) as [string, EventListener][];
   // On the window and capturing: nothing below can keep an event from here.
   for (const [type, listener] of entries) {
