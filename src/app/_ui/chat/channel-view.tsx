@@ -271,7 +271,7 @@ export function ChannelView({
 }
 
 /** Once a thread is closed, its message has the focus, unless something else took it. */
-function useFocusBack(
+export function useFocusBack(
   area: RefObject<HTMLDivElement | null>,
   threadId: string | null,
 ) {

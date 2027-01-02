@@ -279,5 +279,17 @@
       "rules": "Rules",
       "usedIn": "Used in"
     }
+  },
+  "chatWindow": {
+    "open": "Open chat in a small window",
+    "label": "Chat",
+    "choose": "Choose a conversation",
+    "channels": "Channels",
+    "direct": "Direct messages",
+    "unread": "{count} unread",
+    "openInChat": "Open in chat",
+    "close": "Close window",
+    "loading": "Loading …",
+    "failed": "The chat cannot be loaded right now."
   }
 }

@@ -30,6 +30,7 @@ export function ThreadView({
   connection,
   takesFocus,
   onClose,
+  isOver = false,
 }: {
   chat: WorkspaceChat;
   workspaceId: string;
@@ -46,6 +47,8 @@ export function ThreadView({
   /** It was opened by somebody who is here, not by its address. */
   takesFocus: boolean;
   onClose: () => void;
+  /** Over its channel at every width. */
+  isOver?: boolean;
 }) {
   const messageId = replyId !== null && UUID.test(replyId) ? replyId : null;
   const { conversation, state } = useConversation(chat, channel.id, () =>
@@ -73,7 +76,7 @@ export function ThreadView({
         event.preventDefault();
         onClose();
       }}
-      className="bg-bg border-line flex min-h-0 min-w-0 flex-col outline-none max-xl:absolute max-xl:inset-0 xl:w-[22.5rem] xl:shrink-0 xl:border-l"
+      className={`bg-bg border-line flex min-h-0 min-w-0 flex-col outline-none ${isOver ? "absolute inset-0" : "max-xl:absolute max-xl:inset-0 xl:w-[22.5rem] xl:shrink-0 xl:border-l"}`}
     >
       <header className="flex items-center gap-2 pt-1.5 pr-2.5 pl-4 max-md:hidden md:pl-[1.375rem]">
         <h2 className="font-semibold">Thread</h2>
