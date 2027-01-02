@@ -44,6 +44,7 @@ import {
 } from "./page-tree-store";
 import { askForProperty } from "./property-ask";
 import { PublicMark, usePublicMarks } from "./public-mark";
+import { askToSearch } from "./search/scope";
 import { ShareSheet } from "./share-sheet";
 import { RowPulled } from "./swipe-row";
 import { SYMBOL, useSymbolWindow } from "./symbol-window";
@@ -842,13 +843,19 @@ export function PageMenu({
         !(protection === "locked" && CHANGES.has(id)) &&
         (mayLeave || !LEAVING.has(id));
   const viewItems = [
+    {
+      id: "search",
+      label: t("searchHere"),
+      icon: "search" as const,
+      separated: true,
+      run: () => askToSearch({ kind: "page", id: page.id, name: page.title }),
+    },
     ...(history
       ? [
           {
             id: "history",
             label: t("history"),
             icon: "history" as const,
-            separated: true,
             run: () => {
               rememberOpened(history);
               router.push(history);

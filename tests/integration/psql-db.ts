@@ -196,6 +196,19 @@ export const withSharedTransaction = <T>(
 ): Promise<T> =>
   withActingAccount(actor, (session) => shared.run(session, () => fn(session)));
 
+export const withRollback = <T>(
+  actor: Actor,
+  fn: (client: Session) => Promise<T>,
+): Promise<T> =>
+  withSharedTransaction(actor, async (session) => {
+    await session.run("SAVEPOINT taken_back;");
+    try {
+      return await fn(session);
+    } finally {
+      await session.run("ROLLBACK TO SAVEPOINT taken_back;");
+    }
+  });
+
 /** Without an account and in a transaction of its own. */
 export async function query(text: string, values?: unknown[]) {
   const session = openSession();

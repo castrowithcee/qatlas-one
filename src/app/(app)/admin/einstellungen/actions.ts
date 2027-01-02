@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { getTranslations } from "next-intl/server";
 import { accountActor } from "@/lib/auth/actor";
 import { requireInstanceAdmin } from "@/lib/auth/page";
 import {
@@ -17,12 +18,17 @@ import {
 import { MAX_TRASH_DAYS } from "@/lib/workspaces/trash-days";
 import { LIMIT_BOUNDS } from "@/lib/rate-limit/values";
 import { MAX_STREAM_LIMIT } from "@/lib/sync/stream-limits";
+import {
+  WORKFLOW_LIMIT_BOUNDS,
+  WORKFLOW_LIMIT_NAMES,
+} from "@/lib/workflows/limits";
 import { MAX_ALLOWED_NETWORKS, MIN_PREFIX } from "@/lib/webhooks/address";
 import {
   API_LIMIT_FIELDS,
   apiLimitTexts,
   type ApiLimitTexts,
 } from "./api-limits";
+import { workflowLimitTexts, type WorkflowLimitTexts } from "./workflow-limits";
 
 export type NetworksState = {
   tone: "info" | "error";
@@ -260,6 +266,67 @@ export async function changeApiLimitsAction(
         message: `Die Grenzen wurden inzwischen geändert. Gespeichert sind: ${API_LIMIT_FIELDS.map(
           ([name, label]) => `${label} ${value[name]}`,
         ).join(", ")}. Erneutes Speichern ersetzt das.`,
+        entered: { values, version: current },
+      };
+    }
+  }
+}
+
+export type WorkflowLimitsState = {
+  tone: "info" | "error";
+  message: string;
+  /** Names of the fields the message is about. */
+  invalid?: string[];
+  /** Kept in the form after a refusal, after a conflict with the version the message showed. */
+  entered?: { values: WorkflowLimitTexts; version: string | null };
+} | null;
+
+export async function changeWorkflowLimitsAction(
+  _previous: WorkflowLimitsState,
+  form: FormData,
+): Promise<WorkflowLimitsState> {
+  const session = await requireInstanceAdmin();
+  const t = await getTranslations("workflows.limits");
+  const values = workflowLimitTexts((name) => form.get(name));
+  const version = String(form.get("version") ?? "") || null;
+  const entered = { values, version };
+  const result = await changeInstanceSetting(
+    accountActor(session.user.id),
+    "workflows.limits",
+    Object.fromEntries(
+      Object.entries(values).map(([name, text]) => [name, Number(text)]),
+    ),
+    version,
+  );
+  switch (result.status) {
+    case "changed":
+      refresh();
+      return { tone: "info", message: t("saved") };
+    case "forbidden":
+      return { tone: "error", message: t("forbidden"), entered };
+    case "invalid": {
+      const invalid = result.issues.map(({ path }) => String(path[0]));
+      const ranges = WORKFLOW_LIMIT_NAMES.filter((name) =>
+        invalid.includes(name),
+      ).map((name) =>
+        t("range", {
+          ...{ label: t(name), max: WORKFLOW_LIMIT_BOUNDS[name].max },
+        }),
+      );
+      return {
+        tone: "error",
+        message: [t("whole"), ...ranges].join(" "),
+        ...{ invalid, entered },
+      };
+    }
+    case "conflict": {
+      const { value, version: current } =
+        await readInstanceSetting("workflows.limits");
+      const stored = WORKFLOW_LIMIT_NAMES.map(
+        (name) => `${t(name)} ${value[name]}`,
+      ).join(", ");
+      return {
+        ...{ tone: "error", message: t("conflict", { stored }) },
         entered: { values, version: current },
       };
     }

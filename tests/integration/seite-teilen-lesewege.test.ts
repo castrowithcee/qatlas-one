@@ -155,6 +155,7 @@ const other = {
   button: randomUUID(),
   buttonRule: randomUUID(),
   buttonRun: randomUUID(),
+  run: randomUUID(),
   historyLine: randomUUID(),
   operation: randomUUID(),
   undo: randomUUID(),
@@ -276,7 +277,7 @@ const PARAMETERS: Record<string, (path: string) => string[]> = {
         ? [other.column, other.linkField]
         : [common.field],
   optionId: () => [common.option],
-  runId: () => [other.buttonRun],
+  runId: (path) => [path.includes("/workflows/") ? other.run : other.buttonRun],
   lineId: () => [other.historyLine],
   operationId: () => [other.operation],
   undoId: () => [other.undo],
@@ -510,6 +511,9 @@ INSERT INTO app.automation (id, workspace_id, place_id, account_id, ${RULE_COLUM
   VALUES ('${other.baseAutomation}', '${ws.own}', '${T.base}', '${ids.owner}', ${ruleValues({ trigger: { type: "entry.created", tableId: other.table }, action: { type: "notify", accountId: ids.owner } })}, now(), 'manual');
 INSERT INTO app.automation (id, workspace_id, place_id, account_id, ${RULE_COLUMNS}, paused_at, pause_reason)
   VALUES ('${other.buttonRule}', '${ws.own}', '${T.base}', '${ids.owner}', ${ruleValues({ trigger: { type: "entry.button_pressed", tableId: other.table, fieldId: other.button }, action: { type: "notify", accountId: ids.owner } })}, now(), 'manual');
+INSERT INTO app.automation_run (id, automation_id, workspace_id, object_type, object_id, occasion, happened_at, status, finished_at)
+  VALUES ('${other.run}', '${other.automation}', '${ws.own}', 'task', '${team.task}', 'event:${randomUUID()}', now(), 'done', now());
+INSERT INTO app.automation_run_step (run_id, n, step_id, status, started_at, finished_at) VALUES ('${other.run}', 1, 'trigger', 'done', now(), now());
 INSERT INTO app.automation_run (id, automation_id, workspace_id, object_type, object_id, occasion, happened_at, status, finished_at, pressers)
   VALUES ('${other.buttonRun}', '${other.buttonRule}', '${ws.own}', 'base_entry', '${other.entry}', 'event:${randomUUID()}', now(), 'done', now(), '{${ids.owner}}');
 INSERT INTO app.task_import (id, workspace_id, project_id, created_by, source, format_version, task_count, comment_count, status)

@@ -1,5 +1,6 @@
 import type { Locale } from "./locales";
 import type appearance from "./messages/de/appearance.json";
+import type connections from "./messages/de/connections.json";
 import type frame from "./messages/de/frame.json";
 import type workflows from "./messages/de/workflows.json";
 
@@ -10,6 +11,7 @@ declare module "next-intl" {
     Messages: {
       frame: typeof frame;
       appearance: typeof appearance;
+      connections: typeof connections;
       workflows: typeof workflows;
     };
   }

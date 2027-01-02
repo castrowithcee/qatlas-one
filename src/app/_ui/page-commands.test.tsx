@@ -185,6 +185,7 @@ describe("the menu of a page", () => {
       "Umhängen",
       "An anderen Ort verschieben",
       "Als Archiv exportieren",
+      "Hier suchen",
       "Löschen",
     ]);
   });
@@ -282,6 +283,7 @@ describe("the menu of a page", () => {
       "Stummschalten",
       "Teilen",
       "Als Archiv exportieren",
+      "Hier suchen",
     ];
     expect(labels(false)).toEqual(left);
     expect(labels(true)).toEqual(["Unterseite anlegen", ...left]);
@@ -362,6 +364,7 @@ describe("the menu of a page", () => {
       "Stummschalten",
       "Teilen",
       "Als Archiv exportieren",
+      "Hier suchen",
     ]);
     await choose("a", "Teilen");
     expect(

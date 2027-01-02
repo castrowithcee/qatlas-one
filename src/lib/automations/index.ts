@@ -18,17 +18,24 @@ import {
   type WorkflowRefusal,
 } from "@/lib/workflows/write";
 import { ruleOfWorkflow, workflowOfRule, type AnyRule } from "./as-workflow";
-import type {
-  BaseAutomationAction,
-  BaseAutomationRunReason,
-  BaseAutomationTrigger,
-  BasePauseReason,
+import {
+  BASE_CANCEL_REASONS,
+  BASE_FAILURE_REASONS,
+  BASE_PAUSE_REASONS,
+  type BaseAutomationAction,
+  type BaseAutomationRunReason,
+  type BaseAutomationTrigger,
+  type BasePauseReason,
 } from "./base-rules";
 import type { InvalidAutomation } from "./check";
 import { checkRule } from "./check-rule";
 import {
+  AUTOMATION_PAUSE_REASONS,
+  CANCEL_REASONS,
+  FAILURE_REASONS,
   isId,
   MAX_AUTOMATIONS,
+  NOTHING_TO_DO,
   type AutomationAction,
   type AutomationPauseReason,
   type AutomationRunReason,
@@ -40,7 +47,6 @@ export * from "./base-rules";
 export type { InvalidAutomation } from "./check";
 export * from "./rules";
 export * from "./buttons";
-export { carryOutNextRun } from "./run";
 
 /**
  * Rules of a project or a base: when this happens, do that. Each is a workflow of two steps, see lib/workflows, and
@@ -50,8 +56,8 @@ export { carryOutNextRun } from "./run";
  *
  * A rule acts for the account that created it or changed it last, also after the token has ended with which it did so.
  * As it could do more than that token, the token only sets up what it may do itself. What sets a rule off arises in the
- * database (app.raise_automations, app.follow_base_changes, app.raise_due_automations), the worker carries it out
- * (run.ts).
+ * database (app.raise_automations, app.follow_base_changes, app.raise_due_automations), the worker carries it out (see
+ * lib/workflows/run.ts).
  */
 
 type Rule = {
@@ -152,6 +158,8 @@ type Shown<R extends OneOf> = {
   object: string;
   /** SQL of further columns of the run r. */
   run?: string;
+  /** Why a run of a rule can have ended. */
+  reasons: readonly string[];
   /** Only names the type. */
   rule?: R;
 };
@@ -165,6 +173,12 @@ const PROJECT: Shown<Automation> = {
     || ${TRIGGER_VALUE_SQL} END AS trigger`,
   object: `(SELECT json_build_object('type', r.object_type, 'id', t.id, 'shortId', ${shortIdSql("t.id")}, 'title', t.title)
      FROM task t WHERE t.id = r.object_id AND r.object_type = 'task')`,
+  reasons: [
+    ...AUTOMATION_PAUSE_REASONS,
+    ...CANCEL_REASONS,
+    ...FAILURE_REASONS,
+    ...NOTHING_TO_DO,
+  ],
 };
 const BASE: Shown<BaseAutomation> = {
   place: "base",
@@ -179,6 +193,12 @@ const BASE: Shown<BaseAutomation> = {
                WHERE f.table_id = e.table_id ORDER BY f.position, f.id LIMIT 1), ''))
      FROM base_entry e WHERE e.id = r.object_id AND r.object_type = 'base_entry')`,
   run: `${personSql("r.pressed_by")} AS "pressedBy", r.pressed_token_name AS "pressedByToken",`,
+  reasons: [
+    ...BASE_PAUSE_REASONS,
+    ...BASE_CANCEL_REASONS,
+    ...BASE_FAILURE_REASONS,
+    ...NOTHING_TO_DO,
+  ],
 };
 
 const ruleColumns = (kind: Shown<OneOf>) => `a.id, a.name, ${kind.columns},
@@ -454,13 +474,15 @@ function listRuns<R extends Run>(
       return { status: "not_found" as const };
     }
     const { rows } = await client.query<R & { seq: string }>(
-      `SELECT r.id, r.status, r.reason, r.seq,
+      // A workflow of more steps ends for more reasons, which only its own log tells.
+      `SELECT r.id, r.status, CASE WHEN r.reason IS NULL OR r.reason = ANY ($4::text[]) THEN r.reason ELSE 'error' END AS reason,
+              r.seq,
               ${kind.object} AS object, ${kind.run ?? ""}
               ${instant("r.happened_at")} AS "happenedAt", ${instant("r.finished_at")} AS "finishedAt"
          FROM automation_run r
         WHERE r.automation_id = $1 AND ($2::bigint IS NULL OR r.seq < $2)
         ORDER BY r.seq DESC LIMIT $3`,
-      [automationId, input.after?.seq ?? null, input.limit + 1],
+      [automationId, input.after?.seq ?? null, input.limit + 1, kind.reasons],
     );
     const page = rows
       .slice(0, input.limit)
@@ -578,7 +600,7 @@ const PURGE_BATCH = 10;
 export async function tendAutomations(): Promise<void> {
   await query(
     `DELETE FROM automation_run
-      WHERE created_at <= now() - interval '30 days' AND happened_at <= now() - interval '4 days'`,
+      WHERE finished_at <= now() - interval '30 days' AND happened_at <= now() - interval '4 days'`,
   );
   await query("SELECT app.tend_automations()");
   let more = true;

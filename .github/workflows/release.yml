@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version as in package.json with a leading v, for example v1.4.0 or v1.4.0-rc.1
+        description: Version with a leading v, higher than every tag before, for example v1.4.0 or v1.4.0-rc.1
         required: true
         type: string
       commit:

@@ -209,6 +209,7 @@ export function PlaceFrame({
       <div className={PLACE_TITLE}>
         <PageHeader
           title={known?.name ?? ""}
+          isShort
           titleField={known ? undefined : <Bone className="h-5 w-48" />}
           icon={
             kind === "personal" ? undefined : known ? (
