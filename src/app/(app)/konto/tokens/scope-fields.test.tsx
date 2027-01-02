@@ -4,6 +4,7 @@ import {
   cleanup,
   fireEvent,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -28,6 +29,9 @@ vi.mock("@/lib/assistants", () => ({ changeConnection: vi.fn() }));
 // happy-dom knows no popovers.
 HTMLElement.prototype.showPopover = () => {};
 HTMLElement.prototype.hidePopover = () => {};
+// Without a size a long list draws all of its entries at once in a test, which React may take for an endless update.
+vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
 afterEach(cleanup);
 
 const project = (id: string, name: string, archived = false) => ({
@@ -99,6 +103,21 @@ const render = (token: TokenSettings = settings, offered = workspaces) =>
       onSaved={() => {}}
     />,
   );
+/** Opens the list of an area and returns its search. */
+async function openPicker(what: string) {
+  await click(button(`${what} wählen`));
+  // Until the list is loaded another field stands in for its search.
+  await waitFor(
+    () =>
+      expect(
+        screen
+          .getByRole("listbox", { name: new RegExp(what), hidden: true })
+          .querySelector("[role=option][data-key]"),
+      ).toBeTruthy(),
+    { timeout: 15_000 },
+  );
+  return screen.getByRole("searchbox", { hidden: true });
+}
 const single = (workspace: string, name = "Einzelne Orte") =>
   click(
     within(
@@ -150,13 +169,15 @@ it("never turns a workspace with single places into a whole one", async () => {
 it("picks places by keyboard search and keeps them after a refusal", async () => {
   vi.mocked(changeApiToken).mockResolvedValue({ status: "invalid_name" });
   render();
-  await click(button("Projekte wählen"));
-  const search = await screen.findByRole(
-    "searchbox",
-    { hidden: true },
-    { timeout: 15_000 },
-  );
+  const search = await openPicker("Projekte");
   fireEvent.change(search, { target: { value: "Nummer 199" } });
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("option", { name: "Nummer 199", hidden: true })
+        .hasAttribute("data-focused"),
+    ).toBe(true),
+  );
   await act(async () => void fireEvent.keyDown(search, { key: "Enter" }));
   await submit();
   expect(sent().projectIds).toEqual(["x", "p1", "p2", "n199"]);
@@ -166,18 +187,12 @@ it("picks places by keyboard search and keeps them after a refusal", async () =>
 it("keeps personal places from being chosen while they are left out", async () => {
   render();
   await click(screen.getByRole("checkbox", { name: /^Ohne persönliche/ }));
-  await click(button("Projekte wählen"));
-  const search = await screen.findByRole(
-    "searchbox",
-    { hidden: true },
-    { timeout: 15_000 },
-  );
+  const search = await openPicker("Projekte");
   fireEvent.change(search, { target: { value: "Garten" } });
-  expect(
-    screen
-      .getByRole("option", { name: /^Garten/, hidden: true })
-      .getAttribute("aria-disabled"),
-  ).toBe("true");
+  const garden = await screen.findByRole("option", {
+    ...{ name: /^Garten/, hidden: true },
+  });
+  expect(garden.getAttribute("aria-disabled")).toBe("true");
 });
 
 it("offers every place as a checkbox without a script", () => {
