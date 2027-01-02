@@ -1,5 +1,6 @@
--- As before, but the visible projects are asked for once as a set and no longer for every requirement. It is the same
--- rule, see app.has_task_permission. IS TRUE keeps the planner from asking for the set again with every task.
+-- As before, but the visible projects are asked for once as a set, and only for tasks whose projects require something.
+-- It is the same rule, see app.has_task_permission. Without OFFSET 0 the planner asks for the rights to every task before
+-- it looks for requirements, and IS TRUE keeps it from asking for the set again with every task.
 CREATE OR REPLACE FUNCTION app.required_task_fields(tasks uuid[])
   RETURNS TABLE(task_id uuid, field_id uuid, project_id uuid, missing boolean)
   LANGUAGE sql STABLE SECURITY DEFINER
