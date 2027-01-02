@@ -6,7 +6,6 @@ import {
   actor,
   admin,
   agent,
-  group,
   ids,
   place,
   PRIVATE,
@@ -116,13 +115,14 @@ describe("the card of a person", () => {
   it("tells role and groups, and offers a message only to somebody else", async () => {
     const found = await card("friend", "grouped");
     expect(found?.role).toBeTruthy();
-    expect(found?.groups).toEqual(["Bearbeitung"]);
+    // A group shows only to whoever sees a place that it is in.
+    expect(found?.groups).toEqual([]);
+    expect((await card("direct", "grouped"))?.groups).toEqual(["Bearbeitung"]);
     expect(found?.canWrite).toBe(true);
     expect((await card("friend", "friend"))?.canWrite).toBe(false);
     expect(
       (await getPersonCard(agent("friend"), ws.own, ids.grouped))?.canWrite,
     ).toBe(false);
-    expect(group.editors).toBeTruthy();
   });
 
   it("is for a guest only one of somebody who shares a place with it", async () => {
