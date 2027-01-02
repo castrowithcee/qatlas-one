@@ -115,6 +115,21 @@ describe("cards", () => {
     vi.restoreAllMocks();
   });
 
+  it("goes with its link, unless the mouse is in it", async () => {
+    const isIn = vi.spyOn(document, "querySelector");
+    isIn.mockReturnValue(document.body);
+    pointer("pointerover", byId("task"));
+    await rest();
+    byId("task").remove();
+    await rest(0);
+    expect(shown).not.toBeNull();
+    isIn.mockReturnValue(null);
+    byId("loose").remove();
+    await rest(0);
+    expect(shown).toBeNull();
+    isIn.mockRestore();
+  });
+
   it("shows nothing for what is not found", async () => {
     fetched.mockResolvedValue(new Response(null, { status: 404 }));
     pointer("pointerover", byId("person"));

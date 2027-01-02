@@ -19,10 +19,16 @@ COMMIT;`);
   const link = page.getByRole("link", { name: "die Wartung" });
   await expect(link).toBeVisible();
   const card = page.getByRole("group", { name: "Aufgabe" });
-  await link.hover();
-  await expect(card).toContainText("Offen");
-  await expect(card).toContainText("Filter tauschen");
-  await card.getByText("Filter tauschen").hover();
+  // While the sheet still fills, its form can move over the link, away from the mouse.
+  await expect(async () => {
+    await page.mouse.move(1, 1);
+    await link.hover();
+    await expect(card).toContainText("Offen", { timeout: 3000 });
+    await expect(card).toContainText("Filter tauschen", { timeout: 1000 });
+    await card.getByText("Filter tauschen").hover({ timeout: 1000 });
+  }).toPass();
+  // Longer than a card stays once the mouse has left it.
+  await page.waitForTimeout(400);
   await expect(card).toBeVisible();
 
   await page.keyboard.press("Escape");

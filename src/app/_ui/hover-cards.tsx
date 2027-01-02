@@ -115,7 +115,9 @@ export function watchHoverCards(
   let isTouch = false;
   let leaving: ReturnType<typeof setTimeout> | undefined;
   const observer = new MutationObserver(() => {
-    if (shown && !shown.anchor.isConnected) close();
+    if (!shown || shown.anchor.isConnected) return;
+    // A page that is read again replaces its links below a card that is in use.
+    if (!document.querySelector("[data-hover-card]:hover")) close();
   });
 
   function stay() {
