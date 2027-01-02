@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 import {
   admin,
   call,
@@ -26,6 +33,7 @@ import {
   withOwnLists,
   type Lists,
 } from "./status-lists-data";
+import { RULE_COLUMNS, ruleValues } from "./rule-samples";
 
 // The lists of statuses and types over the API: making, assigning and deleting them. What a new workspace has and what
 // newLists makes is told in status-lists-writes.test.ts. The admin has a second factor and sees no project that it is
@@ -390,9 +398,8 @@ describe("a list of one project", () => {
       201,
     );
     const rule = randomUUID();
-    admin(`INSERT INTO app.automation (id, workspace_id, place_id, account_id, trigger_type, trigger_value, action)
-  VALUES ('${rule}', '${ws.own}', '${project}', '${ids.member}', 'task.status_changed', '"${live}"',
-          '{"type": "set_field", "field": "status", "value": "${entry("status", shared.status, "Idee")}"}');`);
+    admin(`INSERT INTO app.automation (id, workspace_id, place_id, account_id, ${RULE_COLUMNS})
+  VALUES ('${rule}', '${ws.own}', '${project}', '${ids.member}', ${ruleValues({ trigger: { type: "task.status_changed", value: live }, action: { type: "set_field", field: "status", value: entry("status", shared.status, "Idee") } })});`);
     const load = randomUUID();
     admin(`INSERT INTO app.task_import (id, workspace_id, project_id, created_by, source, format_version, task_count, comment_count, status, mapping)
   VALUES ('${load}', '${ws.own}', '${project}', '${ids.member}', 'alt', 1, 1, 0, 'previewed',
@@ -566,6 +573,16 @@ describe("a project that uses other lists", () => {
   });
 
   it("does so for thousands of tasks at once", async () => {
+    // The worst the planner can believe: nothing in the search is a task. ANALYZE says so as long as there are only a few.
+    admin(`ALTER TABLE app.search_entry SET (autovacuum_enabled = false);
+ANALYZE app.workspace, app.search_entry;
+SELECT pg_restore_attribute_stats('schemaname', 'app', 'relname', 'search_entry', 'attname', 'kind', 'inherited', false,
+  'null_frac', 0::real, 'avg_width', 5, 'n_distinct', 1::real, 'most_common_vals', '{page}'::text,
+  'most_common_freqs', '{1}'::real[]);`);
+    onTestFinished(() => {
+      admin(`ALTER TABLE app.search_entry RESET (autovacuum_enabled);
+ANALYZE app.search_entry;`);
+    });
     const project = newProject("Groß");
     const own = withOwnLists(project);
     const count = 5_000;
