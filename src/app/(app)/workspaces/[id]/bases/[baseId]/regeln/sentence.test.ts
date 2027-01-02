@@ -35,6 +35,7 @@ const context: RuleContext = {
         field("d", "Liefertag", { type: "date" }),
         field("p", "Einkauf", { type: "person", isPerson: true }),
         field("b", "Nachbestellen", { type: null, label: "Jetzt bestellen" }),
+        field("l", "Winzer", { type: null }),
       ],
     },
   ],
@@ -81,6 +82,13 @@ describe("triggerText", () => {
     expect(
       triggerText({ type: "entry.date_reached", ...of("x") }, context),
     ).toBe("Gelöschtes Feld erreicht");
+    const link = { type: "entry.field_changed" as const, ...of("l") };
+    expect(triggerText({ ...link, value: "x" }, context)).toBe(
+      "Winzer bekommt eine bestimmte Verknüpfung",
+    );
+    expect(triggerText({ ...link, value: null }, context)).toBe(
+      "Winzer geleert",
+    );
   });
 });
 

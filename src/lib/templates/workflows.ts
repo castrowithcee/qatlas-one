@@ -24,7 +24,9 @@ export const kindOfType = (
   type === undefined
     ? null
     : ["person", "created_by", "updated_by"].includes(type) ||
-        ["date", "created_at", "updated_at"].includes(type)
+        ["date", "created_at", "updated_at"].includes(type) ||
+        // It stays with the original.
+        type === "file"
       ? "fixed"
       : hasOptions(type)
         ? "option"

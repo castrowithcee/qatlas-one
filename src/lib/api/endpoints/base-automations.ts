@@ -39,7 +39,7 @@ const trigger = z.discriminatedUnion("type", [
     }),
     value: value.meta({
       description:
-        "Only a change counts after which the field is like that and was not before. An empty field never is, null with eq is a change that empties it. Without a value every change counts. For several options a single one of them, which has to be new. Not for links and files.",
+        "Only a change counts after which the field is like that and was not before. An empty field never is, null with eq is a change that empties it. Without a value every change counts. For several options a single one of them, which has to be new, for links the id of a single target that this account sees. Files only take null.",
     }),
   }),
   z.strictObject({

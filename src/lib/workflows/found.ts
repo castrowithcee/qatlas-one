@@ -58,6 +58,8 @@ export async function asFieldValue(
         ? toLocalTime(value, found.zone ?? "UTC").date
         : value;
     case "multi_select":
+    case "link":
+    case "file":
       return [value].flat().map(String);
     default:
       return Array.isArray(value) && value.length === 1 ? value[0]! : value;

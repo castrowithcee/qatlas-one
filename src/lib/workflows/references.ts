@@ -99,6 +99,26 @@ export function withReferences(
       ? value.literal.map(next)
       : next(value.literal);
   };
+  /** The value of something that names a field, as the directory has the field. */
+  const valueFor = (name: unknown): ValueOf => {
+    const id = String(name).match(ID)?.[0];
+    return id ? { fieldId: id.toLowerCase(), type: null } : fixed(name);
+  };
+  const eachField = (
+    all: unknown,
+    part: (one: { field: string }) => Record<string, unknown> | null,
+  ) =>
+    Array.isArray(all)
+      ? all.map((one: { field?: unknown } | null) => {
+          const rest =
+            typeof one?.field === "string"
+              ? part(one as { field: string })
+              : null;
+          return rest
+            ? { ...one, field: fieldIn(one!.field as string), ...rest }
+            : asIs(one);
+        })
+      : asIs(all);
   const valuesIn = (all: unknown, of: (one: object) => ValueOf) =>
     Array.isArray(all)
       ? all.map((one: unknown) =>
@@ -142,12 +162,26 @@ export function withReferences(
         const isField = directory
           .step(type)
           ?.settings.some((one) => one.name === of && one.kind === "field");
-        const id = isField && String(name).match(ID)?.[0];
-        return valueIn(
-          raw,
-          id ? { fieldId: id.toLowerCase(), type: null } : fixed(name),
-        );
+        return valueIn(raw, isField ? valueFor(name) : fixed(name));
       }
+      case "filter":
+        return eachField(raw, (one) =>
+          "values" in one && Array.isArray(one.values)
+            ? {
+                values: one.values.map((value) =>
+                  valueIn(value, valueFor(one.field)),
+                ),
+              }
+            : null,
+        );
+      case "sort":
+        return eachField(raw, () => ({}));
+      case "values":
+        return eachField(raw, (one) =>
+          "value" in one
+            ? { value: valueIn(one.value, valueFor(one.field)) }
+            : null,
+        );
       case "person": {
         const value = readValue(raw);
         return value && "literal" in value && isId(value.literal)

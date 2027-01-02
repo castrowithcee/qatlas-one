@@ -26,6 +26,16 @@ export type Typed = {
   list?: true;
 };
 
+/** Whose fields can be named, and which of them. */
+type FieldChoice = {
+  /** The setting that tells whose fields they are, without it those of the place. */
+  of?: string;
+  names?: readonly string[];
+  /** What stands before the id of a field that somebody added. */
+  byId: string;
+  fits: string;
+};
+
 export type Setting = { name: string; optional?: true } & (
   | /** With places for data of earlier steps. */ {
       kind: "text";
@@ -35,21 +45,22 @@ export type Setting = { name: string; optional?: true } & (
   /** The id of an object of the app. */
   | { kind: "id"; of: string }
   /** One of names, or byId followed by the id of a field. */
-  | {
-      kind: "field";
-      /** The setting that tells whose field it is, without it one of the place. */
-      of?: string;
-      names?: readonly string[];
-      byId: string;
-      /** Which fields can be chosen. */
-      fits: string;
-    }
-  /** What a field takes: the one that the setting `of` names, or `field`. */
-  | { kind: "value"; of?: string; field?: string }
+  | ({ kind: "field" } & FieldChoice)
+  /** Conditions on the fields of something that is looked for. */
+  | ({ kind: "filter" } & FieldChoice)
+  /** By which fields a list is sorted, the first one first. */
+  | ({ kind: "sort" } & FieldChoice)
+  /** Fields with what each is set to. */
+  | ({ kind: "values" } & FieldChoice)
+  /** What a field takes: the one that the setting `of` names, or `field`. objects: its data can lead to objects as well. */
+  | { kind: "value"; of?: string; field?: string; objects?: true }
   /** An account, by its id or from the data of an earlier step. */
   | { kind: "person" }
-  /** Data of an earlier step: a plain value, with objects one of these, or any for an empty list. */
-  | { kind: "data"; objects?: readonly string[]; list?: true }
+  /**
+   * Data of an earlier step: a plain value, with objects one of these, or any for an empty list. list: a list of them.
+   * several: one or a list.
+   */
+  | { kind: "data"; objects?: readonly string[]; list?: true; several?: true }
   | { kind: "conditions" }
   /** The values of `of` that lead to an outlet of their own each. */
   | { kind: "cases"; of: string }
@@ -59,6 +70,8 @@ export type Setting = { name: string; optional?: true } & (
 
 export type StepData = Typed & {
   name: string;
+  /** The setting that names where the objects are, such as their table. */
+  of?: string;
   /** In place of type "value": one of what the data that this setting names is a list of. */
   itemOf?: string;
   /** Known only on the way from this outlet. */

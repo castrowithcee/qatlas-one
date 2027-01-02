@@ -86,7 +86,7 @@ const findings = z.array(findingSchema).meta({
 });
 const document = workflowSchema.meta({
   description:
-    "The steps and their connections. A project or webhook that this account does not see is null, sending the null back keeps it. Without position unless asked for.",
+    "The steps and their connections. A project, webhook or table that this account does not see is null, sending the null back keeps it. Without position unless asked for.",
 });
 const toldShape = { ...workflowShape, findings };
 export const workflowWrittenSchema = z.object(toldShape);

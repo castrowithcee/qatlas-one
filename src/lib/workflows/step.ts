@@ -133,6 +133,16 @@ function createStepRun(
       seen.objects.set(raw, value);
       return value;
     },
+    async objects(raw) {
+      const { field, value } = await at(raw);
+      const isList = Array.isArray(value);
+      if (field !== null || !(isList || isReference(value))) {
+        throw new Refused("object_unavailable");
+      }
+      if (isList) return value.filter(isReference);
+      seen.objects.set(raw, value);
+      return [value];
+    },
     async list(raw) {
       const { field, value } = await at(raw);
       if (field !== null) return [(await read(raw)).value ?? []].flat();
@@ -144,9 +154,17 @@ function createStepRun(
       const value = readValue(raw);
       if (!value) throw new Refused("value_unavailable");
       if ("literal" in value) return value;
-      return "data" in value
-        ? read(value.data)
-        : plain("text", await text(value.text));
+      if ("text" in value) return plain("text", await text(value.text));
+      const found = await at(value.data);
+      const objects =
+        found.field === null ? [found.value].flat().filter(isReference) : [];
+      // What a field that leads to them takes.
+      return objects.length > 0
+        ? plain(
+            "option",
+            objects.map(({ id }) => id),
+          )
+        : read(value.data);
     },
   };
   return run;
