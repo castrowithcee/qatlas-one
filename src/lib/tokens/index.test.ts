@@ -76,6 +76,8 @@ const creating = (text: string) => {
   return { rows: [{ id: TOKEN_ID, name: "Agent", prefix: "bkt_abcdef" }] };
 };
 
+/** As it is stored. */
+const NO_AREAS = [[], [], []];
 const signedIn = new Headers({ cookie: "x=1" });
 const withBearer = new Headers({
   cookie: "x=1",
@@ -194,6 +196,7 @@ describe("createApiToken", () => {
       null,
       null,
       ninetyDays,
+      ...NO_AREAS,
     ]);
     expect(JSON.stringify(calls)).not.toContain(result.token);
     expect(withActingAccount.mock.calls[0]![0]).toEqual({ accountId: ACCOUNT });
@@ -215,7 +218,7 @@ describe("createApiToken", () => {
     expect(insert.values.slice(4)).toEqual([
       true,
       [],
-      [PROJECT, TEAMSPACE, BASE, PERSONAL],
+      [PROJECT, TEAMSPACE, PERSONAL, BASE],
       false,
       null,
       null,
@@ -226,6 +229,7 @@ describe("createApiToken", () => {
       null,
       null,
       ninetyDays,
+      ...NO_AREAS,
     ]);
 
     calls.length = 0;
@@ -236,6 +240,25 @@ describe("createApiToken", () => {
         workspaceIds: [TOKEN_ID],
       }),
     ).toEqual({ status: "invalid_scope" });
+    expect(calls.some((c) => c.text.includes("INSERT"))).toBe(false);
+  });
+
+  it("stores the areas that the token reaches as a whole", async () => {
+    respond = creating;
+    const create = (areas: object, more: object = {}) =>
+      tokens.createApiToken(signedIn, {
+        ...{ ...input("Agent"), allWorkspaces: false, areas, ...more },
+      });
+    expect(
+      await create({ projects: [WORKSPACE] }, { teamspaceIds: [TEAMSPACE] }),
+    ).toMatchObject({ status: "created" });
+    const insert = calls.find((c) => c.text.includes("INSERT INTO api_token"))!;
+    expect(insert.values.slice(5, 7)).toEqual([[], [TEAMSPACE]]);
+    expect(insert.values.slice(-3)).toEqual([[WORKSPACE], [], []]);
+    calls.length = 0;
+    expect(await create({ projects: [TOKEN_ID] })).toEqual({
+      status: "invalid_scope",
+    });
     expect(calls.some((c) => c.text.includes("INSERT"))).toBe(false);
   });
 
@@ -328,7 +351,7 @@ describe("createApiToken", () => {
       calls.length = 0;
       await tokens.createApiToken(signedIn, { ...input("Agent"), expiry });
       const insert = calls.find((c) => c.text.includes("INSERT INTO"))!;
-      expect(insert.values.at(-1)).toBe(stored);
+      expect(insert.values.at(-4)).toBe(stored);
     }
     calls.length = 0;
     for (const expiry of [{ until: "2026-12-28" }, "3d", ""]) {
@@ -386,6 +409,7 @@ describe("changeApiToken", () => {
     chat: "none",
     rights: { delete: false, export: true, import: false, automate: false },
     ...{ workspaceIds: [] as string[], placeIds: [PROJECT, AGENT_ID] },
+    areas: { projects: [], knowledge: [], bases: [AGENT_ID] },
     limits: { requests: 30, changes: null, concurrent: null },
   };
   const changing = (text: string) =>
@@ -429,6 +453,7 @@ describe("changeApiToken", () => {
       ...WRITES,
       // Nothing was said about its end, so it stays.
       ...[false, null],
+      ...NO_AREAS,
     ]);
   });
 
@@ -444,7 +469,7 @@ describe("changeApiToken", () => {
     ]) {
       calls.length = 0;
       expect(await change(expiry)).toMatchObject({ status: "changed" });
-      expect(update()!.values.slice(-2)).toEqual([true, stored]);
+      expect(update()!.values.slice(18, 20)).toEqual([true, stored]);
     }
     calls.length = 0;
     for (const wrong of [{ until: "2026-12-28" }, ""]) {
@@ -486,6 +511,27 @@ describe("changeApiToken", () => {
       ).toMatchObject({ status: "changed" });
       expect(update()!.values[5]).toEqual(projectIds);
     }
+  });
+
+  it("asks before it gets all of an area, and keeps one out of reach", async () => {
+    respond = changing;
+    const change = (areas: object, confirmed: string[] = []) =>
+      tokens.changeApiToken(signedIn, TOKEN_ID, {
+        ...{ ...same, projectIds: [AGENT_ID], areas, confirmed },
+      });
+    const wanted = { projects: [WORKSPACE], bases: [AGENT_ID] };
+    expect(await change(wanted)).toMatchObject({
+      status: "needs_confirmation",
+      gains: [{ kind: "area", area: "projects", id: WORKSPACE, name: "W" }],
+    });
+    expect(update()).toBeUndefined();
+    expect(await change(wanted, [`area:projects:${WORKSPACE}`])).toMatchObject({
+      status: "changed",
+    });
+    expect(update()!.values.slice(-3)).toEqual([[WORKSPACE], [], [AGENT_ID]]);
+    expect(await change({ knowledge: [AGENT_ID] })).toEqual({
+      status: "invalid_scope",
+    });
   });
 
   it("refuses an old form, and a token that is revoked or not there", async () => {

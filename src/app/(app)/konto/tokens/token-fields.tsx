@@ -47,6 +47,7 @@ export const EMPTY: TokenValues = Object.fromEntries(
     "teamspace",
     "base",
     "personal",
+    ...TOKEN_AREAS.map((area) => `areas.${area}`),
     "excludesPersonal",
     ...LIMIT_FIELDS.map(([name]) => name),
   ].map((name) => [name, []]),

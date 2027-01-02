@@ -1,8 +1,14 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { ScopeOption, TokenScope } from "@/lib/tokens";
-import { isReadOnlyFromBefore, type TokenAccess } from "@/lib/tokens/levels";
+import {
+  isReadOnlyFromBefore,
+  TOKEN_AREAS,
+  type TokenAccess,
+  type TokenArea,
+} from "@/lib/tokens/levels";
 import { DEFAULT_TOKEN_EXPIRY } from "@/lib/tokens/expiry";
 import { Button } from "@/app/_ui/button";
 import { pathnameOf, useLastPages } from "@/app/_ui/app-return";
@@ -146,6 +152,7 @@ export type TokenSettings = TokenAccess & {
 
 const NO_SCOPE: TokenScope = {
   ...{ workspaces: [], projects: [], teamspaces: [], bases: [], personal: [] },
+  areas: { projects: [], knowledge: [], bases: [] },
 };
 
 function valuesOf(token: TokenSettings): TokenValues {
@@ -171,6 +178,12 @@ function valuesOf(token: TokenSettings): TokenValues {
     base: single(bases),
     personal: single(personal),
     ...Object.fromEntries(
+      TOKEN_AREAS.map((area) => [
+        `areas.${area}`,
+        (token.scope ?? NO_SCOPE).areas[area].map(({ id }) => id),
+      ]),
+    ),
+    ...Object.fromEntries(
       LIMIT_FIELDS.map(([name]) => {
         const limit = token.limits[name];
         return [name, limit === null ? [] : [String(limit)]];
@@ -180,7 +193,11 @@ function valuesOf(token: TokenSettings): TokenValues {
 }
 
 /** What the token names and the account cannot choose any more. */
-function heldOf(scope: TokenScope | null, workspaces: ScopeOption[]): Held[] {
+function heldOf(
+  scope: TokenScope | null,
+  workspaces: ScopeOption[],
+  allOf: (area: TokenArea) => string,
+): Held[] {
   const of = (
     name: string,
     word: string,
@@ -196,6 +213,17 @@ function heldOf(scope: TokenScope | null, workspaces: ScopeOption[]): Held[] {
   const { projects, teamspaces, bases, personal } = scope ?? NO_SCOPE;
   return [
     ...of("workspace", "Workspace", scope?.workspaces ?? [], workspaces),
+    ...TOKEN_AREAS.flatMap((area) =>
+      (scope?.areas[area] ?? [])
+        .filter(({ id }) => !workspaces.some((option) => option.id === id))
+        .map(({ id, name }) => ({
+          ...{ name: `areas.${area}`, id },
+          label:
+            name === null
+              ? `${allOf(area)}: Workspace ${GONE}`
+              : `${allOf(area)}: Workspace ${name} (${GONE})`,
+        })),
+    ),
     ...of(
       ...(["project", "Projekt", projects] as const),
       workspaces.flatMap((workspace) => workspace.projects),
@@ -233,6 +261,7 @@ export function EditTokenForm({
   onDone: () => void;
   onSaved: () => void;
 }) {
+  const t = useTranslations("frame.choice");
   const [state, action, pending] = useActionState(
     async (_previous: ChangeTokenState, data: FormData) => {
       const change = isConnection ? changeConnectionAction : changeTokenAction;
@@ -266,7 +295,9 @@ export function EditTokenForm({
         <TokenFields
           {...{ shown, workspaces, most }}
           onEdit={() => edit((values) => values)}
-          held={heldOf(token.scope, workspaces)}
+          held={heldOf(token.scope, workspaces, (area) =>
+            t("allArea", { area }),
+          )}
           stored={token.limits}
           readOnlyFromBefore={isReadOnlyFromBefore(token)}
           isConnection={isConnection}

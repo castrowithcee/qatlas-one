@@ -28,6 +28,7 @@ const agent: AgentRow = {
         chat: "none",
         rights: { delete: true, export: false, import: false, automate: false },
         followsAgent: false,
+        followsAreas: [],
         limits: { requests: null, changes: null, concurrent: null },
         places: [],
         end: { date: "01.02.2027", isOver: true },

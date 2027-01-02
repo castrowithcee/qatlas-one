@@ -26,10 +26,19 @@ import {
   type TokenSettings,
 } from "./token-forms";
 import { TokenTable } from "./token-table";
+import { gainTexts } from "./gain-texts";
 import { accessText, gainText } from "./words";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next-intl/server", async () => {
+  const { createTranslator } = await import("next-intl");
+  const { default: tokens } = await import("@/i18n/messages/de/tokens.json");
+  const t = createTranslator({
+    ...{ locale: "de", messages: { tokens }, namespace: "tokens" },
+  });
+  return { getTranslations: async () => t };
+});
 vi.mock("@/lib/tokens", () => ({
   changeApiToken: vi.fn(),
   createApiToken: vi.fn(),
@@ -309,10 +318,15 @@ it("offers own projects and bases apart from those of the team", async () => {
       .getAllByRole("option", { hidden: true })
       .map((option) => option.textContent);
   await openPicker("Projekte");
-  expect(names("Projekte")).toEqual(["Zaun", "Gartenpersönlich"]);
+  expect(names("Projekte")).toEqual([
+    "Alle, auch künftige",
+    "Zaun",
+    "Gartenpersönlich",
+  ]);
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   await openPicker("Bases");
   expect(names("Bases")).toEqual([
+    "Alle, auch künftige",
     "Lager",
     "Altarchiviert",
     "Lesestoffpersönlich",
@@ -464,6 +478,7 @@ it("changes a token from what it is, and asks before it gets more", async () => 
                 { id: "x", ...gone },
               ],
               ...{ teamspaces: [], bases: [], personal: [] },
+              areas: { projects: [], knowledge: [], bases: [] },
             },
             // More than the instance allows by now.
             limits: { requests: 900, changes: null, concurrent: null },
@@ -975,6 +990,25 @@ it("marks an expired token apart from a revoked one and keeps its end unless it 
   expect(document.getElementById("token-expiry-error")!.textContent).toContain(
     "zu viele aktive Tokens",
   );
+});
+
+it("says what all of an area takes in", async () => {
+  const gain = { kind: "area" as const, id: "w", name: "Garten" };
+  expect(
+    await gainTexts([
+      { ...gain, area: "projects", personal: true },
+      { ...gain, area: "knowledge", personal: false },
+    ]),
+  ).toEqual([
+    {
+      key: "area:projects:w",
+      text: "Alle Projekte im Workspace Garten, auch künftige, samt persönlichen Bereichen",
+    },
+    {
+      key: "area:knowledge:w:team",
+      text: "Alles Wissen im Workspace Garten, auch künftige Teamspaces, ohne persönliche Bereiche",
+    },
+  ]);
 });
 
 it("says what turning on webhooks and rules means", () => {

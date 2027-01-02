@@ -19,14 +19,14 @@ import {
   type CreateWorkspaceAgentResult,
   type DeleteWorkspaceAgentResult,
 } from "@/lib/agents/workspace";
-import { gainKey } from "@/lib/tokens/gains";
+import type { TokenArea } from "@/lib/tokens/levels";
 import {
   enteredAccess,
   enteredExpiry,
   enteredIn,
   enteredLimits,
 } from "../../../../konto/tokens/form-values";
-import { gainText } from "../../../../konto/tokens/words";
+import { gainTexts } from "../../../../konto/tokens/gain-texts";
 
 export type Notice = { tone: "info" | "error"; message: string };
 type Entered = Record<string, string[]>;
@@ -165,6 +165,10 @@ function readToken(form: FormData): AgentTokenInput {
     // The boxes stay ticked behind "all"; they are hidden then and do not count.
     placeIds:
       form.get("scope") === "all" ? null : form.getAll("place").map(String),
+    areas:
+      form.get("scope") === "all"
+        ? []
+        : (form.getAll("areas").map(String) as TokenArea[]),
     limits: enteredLimits(form),
   };
 }
@@ -233,10 +237,7 @@ export async function changeTokenAction(form: FormData): Promise<TokenState> {
     return {
       message: "Das Token bekäme mehr Rechte. Bestätige das zuerst.",
       entered: enteredIn(form),
-      gains: result.gains.map((gain) => ({
-        key: gainKey(gain),
-        text: gainText(gain),
-      })),
+      gains: await gainTexts(result.gains),
     };
   }
   if (result.status === "version_conflict") refresh();
