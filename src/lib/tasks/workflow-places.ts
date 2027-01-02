@@ -17,7 +17,7 @@ import { mayAtProjects } from "./workflow-values";
 
 /**
  * The steps of workflows that change where tasks are: their section, and the projects that they belong to. They go by the
- * rules for people, so whatever is below a task comes along into a project, and required fields keep it out.
+ * rules for people: whatever is below a task comes along into a project, and one is moved only with its required fields.
  */
 
 /** The tasks of the setting, one or a list, each once. Fails when one of them is gone or out of reach. */

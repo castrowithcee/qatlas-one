@@ -494,7 +494,7 @@ describe("required fields", () => {
     );
   const done = () => set("status", here.Erledigt);
 
-  it("keep tasks from being done without them, and from coming into the project", async () => {
+  it("keep tasks from being done without them, and from being moved into the project", async () => {
     const empty = await addTask("Pflicht 1");
     const filled = await addTask("Pflicht 2", {
       customFields: { [field.number]: 1 },
@@ -551,8 +551,11 @@ describe("required fields", () => {
           ],
           [
             "it",
-            "task.add_to_project",
-            { tasks: "out.tasks", projectId: team.project },
+            "task.move_to_project",
+            {
+              ...{ tasks: "out.tasks", fromProjectId: orders },
+              projectId: team.project,
+            },
           ],
         ),
       );
