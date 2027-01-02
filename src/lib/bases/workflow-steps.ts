@@ -36,7 +36,11 @@ import type { NumberFormat } from "./fields";
 import { checkConditions } from "./entry-filter";
 import { refuseTarget } from "./link-targets";
 import { numberText } from "./value-text";
-import { ENTRY_REFUSALS, ENTRY_STEPS } from "./workflow-entries";
+import {
+  ENTRY_REFUSALS,
+  ENTRY_STEPS,
+  requireEditable,
+} from "./workflow-entries";
 
 /** Carrying out what bases and their entries bring to workflows, see workflow.ts. */
 
@@ -306,6 +310,7 @@ const SET_FIELD: StepHandler = {
     // Based on the version as it is, the change can only meet one that is made at the same time.
     const row = await selectRow(client, id);
     if (!row) throw new Refused("entry_unavailable");
+    await requireEditable(client);
     const { baseId, tableId, version } = row;
     const fieldId = (settings.fieldId as string).toLowerCase();
     const given = await value(settings.value);

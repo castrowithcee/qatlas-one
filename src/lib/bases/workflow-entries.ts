@@ -98,6 +98,14 @@ async function refuseWriting(
   return !rows[0] ? NO_TABLE : rows[0].isOpen ? null : NOT_EDITABLE;
 }
 
+/** Refuses when the token that the workflow was published with may not edit in bases any more. */
+export async function requireEditable(client: PoolClient): Promise<void> {
+  const { rows } = await client.query<{ may: boolean }>(
+    "SELECT app.may_edit_bases() AS may",
+  );
+  if (!rows[0]!.may) throw new Refused("not_editable");
+}
+
 /** What is given for one field as the field takes it. */
 async function valueFor(
   run: StepRun,
@@ -424,6 +432,7 @@ const CREATE: StepHandler = {
     const tableId = settings.tableId as string;
     const baseId = await selectBaseOf(run.client, tableId);
     if (!baseId) throw new Refused("table_unavailable");
+    await requireEditable(run.client);
     const values = await newValues(run, tableId, settings.values);
     const made = await createBaseEntry(run.actor, baseId, tableId, { values });
     if (made.status === "created") {
@@ -471,6 +480,7 @@ async function inParts(
     [ids],
   );
   if (rows.length < ids.length) throw new Refused("entry_unavailable");
+  await requireEditable(client);
   for (const [tableId, its] of Map.groupBy(rows, (row) => row.tableId)) {
     for (let at = 0; at < its.length; at += MAX_WRITTEN_ENTRIES) {
       const { rows: entries } = await client.query<Part["entries"][number]>(
