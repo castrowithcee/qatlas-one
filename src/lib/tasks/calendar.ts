@@ -16,7 +16,6 @@ import {
   type Task,
   type TaskField,
 } from "./index";
-import { describeMissing } from "./requirements";
 import type { TaskOrder } from "./rules";
 import { openWorkspace, workspaceOrder } from "./workspace";
 
@@ -181,10 +180,6 @@ export function listCalendar(
       const task = tasks.get(id);
       if (task) days.at(-1)!.tasks.push(task);
     }
-    await describeMissing(
-      client,
-      [...tasks].map(([id, task]) => ({ id, task })),
-    );
     return { status: "ok" as const, days };
   });
 }

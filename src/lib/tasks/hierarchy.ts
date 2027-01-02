@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import type { Actor } from "@/lib/auth/actor";
 import { withActingAccount } from "@/lib/db";
 import { lockVersion, type VersionConflict } from "@/lib/db/version";
-import { DEPENDENT_TASK_SQL, type DependentTask } from "./dependencies";
+import type { DependentTask } from "./dependencies";
 import { selectEnd, type End } from "./end";
 import {
   insertTask,
@@ -12,6 +12,7 @@ import {
   type Task,
   type TaskChange,
 } from "./index";
+import { NEIGHBOUR_SQL } from "./neighbours";
 import { recordNamedTasks, recordTask } from "./record";
 import { shortIdSql } from "./short-id";
 
@@ -35,19 +36,10 @@ export type TaskHierarchy = {
 
 /** SQL for the hierarchy around the task t. The policy of task_parent leaves out hidden tasks. */
 export const HIERARCHY_SQL: Record<keyof TaskHierarchy, string> = {
-  parent: `(SELECT ${DEPENDENT_TASK_SQL}
-              FROM task_parent h
-              JOIN task o ON o.id = h.parent_id
-              JOIN task_status os ON os.id = o.status_id
-             WHERE h.task_id = t.id)`,
+  parent: NEIGHBOUR_SQL.parent,
   hiddenParent: `(app.has_task_parent(t.id)
                   AND NOT EXISTS (SELECT 1 FROM task_parent h WHERE h.task_id = t.id))`,
-  subtasks: `(SELECT COALESCE(json_agg(${DEPENDENT_TASK_SQL}
-                                       ORDER BY o.created_at, o.id), '[]'::json)
-                FROM task_parent h
-                JOIN task o ON o.id = h.task_id
-                JOIN task_status os ON os.id = o.status_id
-               WHERE h.parent_id = t.id)`,
+  subtasks: NEIGHBOUR_SQL.subtasks,
   hiddenSubtasks: "app.count_hidden_subtasks(t.id)",
   openSubtasks: "app.count_open_subtasks(t.id)",
 };

@@ -35,6 +35,7 @@ import {
 import { saveDescription, saveSoon } from "./description-version";
 import { filteredTasksSql, seesTimes, type TaskFilter } from "./filter";
 import { HIERARCHY_SQL, type TaskHierarchy } from "./hierarchy";
+import { NEIGHBOUR_SQL, describeNeighbours } from "./neighbours";
 import { historyOf, recordHistory } from "./history";
 import {
   firstOpenStatusSql,
@@ -210,6 +211,7 @@ const FIELD_SQL: Record<TaskField, string> = {
   customFields: fieldValuesSql("task_id", "t.id"),
   ...DEPENDENCY_SQL,
   ...HIERARCHY_SQL,
+  ...NEIGHBOUR_SQL,
   ...PROJECT_SQL,
   ...REQUIREMENT_SQL,
   claim: CLAIM_SQL,
@@ -253,6 +255,15 @@ const columns = (fields: readonly ListField[], sql = LIST_SQL) =>
 /** Of single tasks. */
 const CURRENT_SQL = { ...LIST_SQL, ...CURRENT_DESCRIPTION_SQL };
 
+/** Completes what columns leaves open, for all tasks that were read. */
+async function describeRead(
+  client: PoolClient,
+  tasks: { id: string; task: Partial<Task> }[],
+): Promise<void> {
+  await describeNeighbours(client, tasks);
+  await describeMissing(client, tasks);
+}
+
 /** For operations with a transaction of their own; the pages and the API use getTask. */
 export async function selectTask(
   client: PoolClient,
@@ -267,7 +278,7 @@ export async function selectTask(
   );
   const task = result.rows[0];
   if (!task) return null;
-  await describeMissing(client, [{ id: taskId, task }]);
+  await describeRead(client, [{ id: taskId, task }]);
   return task;
 }
 
@@ -282,6 +293,10 @@ export async function selectTasks(
        FROM task t JOIN task_status s ON s.id = t.status_id CROSS JOIN LATERAL ${RIGHTS_SQL}
       WHERE t.id = ANY ($1::uuid[])`,
     [taskIds],
+  );
+  await describeRead(
+    client,
+    result.rows.map((task) => ({ id: task.id!, task })),
   );
   return result.rows;
 }
@@ -450,7 +465,7 @@ export function listTasksPage(
     );
     const page = result.rows.slice(0, input.limit);
     const last = page.at(-1);
-    await describeMissing(
+    await describeRead(
       client,
       page.map(({ id, json }) => ({ id, task: json })),
     );

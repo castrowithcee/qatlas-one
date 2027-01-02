@@ -24,7 +24,6 @@ import {
   type TaskCursor,
   type TaskField,
 } from "./index";
-import { describeMissing } from "./requirements";
 import {
   PRIORITIES,
   type TaskOrder,
@@ -267,7 +266,6 @@ export function listWorkspaceTasksPage(
       const task = tasks.get(id);
       return task ? [{ id, task }] : [];
     });
-    await describeMissing(client, found);
     return {
       status: "ok" as const,
       items: found.map(({ task }) => {

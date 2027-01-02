@@ -170,6 +170,10 @@ async function selectEnds(
   };
 }
 
+/** As app.may_share_tasks_of(p.id) for a visible project p, which takes too long for each of many. */
+const SHARES_TASKS_SQL = `(p.id IN (SELECT app.places_with_permission('project.edit'))
+  AND (p.sharing = 'editors' OR p.id IN (SELECT app.places_with_permission('project.manage'))))`;
+
 /**
  * The projects the task can be added to, by the same rules as addTaskToProject: not archived ones
  * of its workspace that the actor may share with and that it is not in.
@@ -184,7 +188,7 @@ export function listShareTargets(
       `SELECT p.id, p.name
          FROM task t JOIN project p ON p.workspace_id = t.workspace_id
         WHERE t.id = $1 AND p.archived_at IS NULL
-          AND app.may_share_task(t.id) AND app.may_share_tasks_of(p.id)
+          AND app.may_share_task(t.id) AND ${SHARES_TASKS_SQL}
           AND NOT EXISTS (SELECT 1 FROM task_project tp
                            WHERE tp.task_id = t.id AND tp.project_id = p.id)
         ORDER BY lower(p.name), p.id`,
@@ -726,7 +730,8 @@ export function listMoveProjects(
     const { rows } = await client.query<MoveProject>(
       `SELECT p.id, p.name, p.archived_at IS NOT NULL AS archived
          FROM project p
-        WHERE p.workspace_id = $1 AND app.may_share_tasks_of(p.id)
+        WHERE p.workspace_id = $1
+          AND ${SHARES_TASKS_SQL}
         ORDER BY lower(p.name), p.id`,
       [workspaceId],
     );

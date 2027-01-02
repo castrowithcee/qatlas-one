@@ -18,25 +18,46 @@ export type TaskRequirements = {
   missingFields: RequiredField[];
 };
 
-const MISSING = "FROM app.required_task_fields(ARRAY[t.id]) q WHERE q.missing";
-
-/** SQL for the task t. missingFields holds only ids until describeMissing has completed it. */
+/**
+ * Places for what describeMissing fills in. The database looks up the requirements of many tasks at once about as fast
+ * as those of one.
+ */
 export const REQUIREMENT_SQL: Record<keyof TaskRequirements, string> = {
-  incomplete: `EXISTS (SELECT 1 ${MISSING})`,
-  missingFields: `(SELECT COALESCE(json_agg(json_build_object(
-                     'fieldId', q.field_id, 'projectId', q.project_id)), '[]'::json) ${MISSING})`,
+  incomplete: "NULL::boolean",
+  missingFields: "NULL::json",
 };
 
-/** Completes missingFields of tasks that were just read, where it was asked for. */
+/** Completes tasks that were just read with REQUIREMENT_SQL, where it was asked for. */
 export async function describeMissing(
   client: PoolClient,
   tasks: { id: string; task: Partial<Task> }[],
 ): Promise<void> {
-  const open = tasks.filter(({ task }) => task.missingFields?.length);
+  const asked = tasks.filter(
+    ({ task }) => "incomplete" in task || "missingFields" in task,
+  );
+  if (asked.length === 0) return;
+  const { rows } = await client.query<Requirement & { taskId: string }>(
+    `SELECT task_id AS "taskId", field_id AS "fieldId", project_id AS "projectId"
+       FROM app.required_task_fields($1::uuid[]) WHERE missing`,
+    [asked.map(({ id }) => id)],
+  );
+  const missing = new Map<string, Requirement[]>();
+  for (const { taskId, ...requirement } of rows) {
+    const of = missing.get(taskId);
+    if (of) of.push(requirement);
+    else missing.set(taskId, [requirement]);
+  }
+  for (const { id, task } of asked) {
+    if ("incomplete" in task) task.incomplete = missing.has(id);
+    if ("missingFields" in task) task.missingFields = [];
+  }
+  const open = asked.filter(
+    ({ id, task }) => task.missingFields && missing.has(id),
+  );
   const described = await describeRequired(
     client,
     open.map(({ id }) => id),
-    open.map(({ task }) => task.missingFields as unknown as Requirement[]),
+    open.map(({ id }) => missing.get(id)!),
   );
   open.forEach(({ task }, index) => {
     task.missingFields = described[index];
