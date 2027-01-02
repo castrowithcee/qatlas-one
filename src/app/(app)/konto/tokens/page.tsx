@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
+import { getTranslations } from "next-intl/server";
 import { getTimeZone } from "@/lib/accounts/time-zone";
 import { getSessionActor } from "@/lib/auth/access";
 import { readAuthEnv } from "@/lib/auth/config";
@@ -17,7 +18,6 @@ import {
   listApiTokens,
   listScopeOptions,
   type ApiTokenSummary,
-  type TokenScope,
 } from "@/lib/tokens";
 import { AppPage } from "@/app/_ui/app-page";
 import { WORKSPACE_COOKIE } from "@/app/_ui/device-prefs";
@@ -29,35 +29,10 @@ import { AssistantCards } from "./assistant-cards";
 import { ConnectAssistant } from "./connect-assistant";
 import { StartSentence } from "./start-sentence";
 import { TokenTable } from "./token-table";
-import { accessText, GONE } from "./words";
+import { scopeText } from "./scope-text";
+import { accessText } from "./words";
 
 export const metadata: Metadata = { title: "Agents und Tokens – Qatlas One" };
-
-/** Null for a token without a restriction. */
-function scopeText(scope: TokenScope | null): string | null {
-  if (!scope) return null;
-  return [
-    ...scope.workspaces.map((w) => `Workspace ${w.name ?? GONE}`),
-    ...scope.projects.map((p) =>
-      p.name === null
-        ? `Projekt ${GONE}`
-        : `Projekt ${p.name} (Workspace ${p.workspaceName ?? GONE})`,
-    ),
-    ...scope.teamspaces.map((t) =>
-      t.name === null
-        ? `Teamspace ${GONE}`
-        : `Teamspace ${t.name} (Workspace ${t.workspaceName ?? GONE})`,
-    ),
-    ...scope.bases.map(
-      (b) => `Base ${b.name ?? GONE} (Workspace ${b.workspaceName ?? GONE})`,
-    ),
-    ...scope.personal.map((p) =>
-      p.name === null
-        ? `Persönlicher Bereich ${GONE}`
-        : `${p.name} (Workspace ${p.workspaceName ?? GONE})`,
-    ),
-  ].join(", ");
-}
 
 /** Null without limits of its own. */
 function limitsText(limits: TokenLimits): string | null {
@@ -71,6 +46,7 @@ function limitsText(limits: TokenLimits): string | null {
 
 export default async function TokensPage() {
   const session = await requireSession();
+  const t = await getTranslations("tokens");
   const requestHeaders = await headers();
   const lastWorkspaceId =
     (await cookies()).get(WORKSPACE_COOKIE)?.value ?? null;
@@ -112,7 +88,9 @@ export default async function TokensPage() {
   const rowOf = (token: ApiTokenSummary) => ({
     id: token.id,
     agent: token.agent,
-    scope: scopeText(token.scope),
+    scope: scopeText(token.scope, (area, workspace) =>
+      t("scopeArea", { area, workspace }),
+    ),
     rights: `${accessText(token)}${token.excludesPersonal ? " · Ohne persönliche Bereiche" : ""}`,
     created: date.format(token.createdAt),
     used: token.lastUsedAt ? date.format(token.lastUsedAt) : "nie",

@@ -292,6 +292,8 @@
     "choose": "Choose {what}",
     "chosen": "Chosen: {what}",
     "remove": "Remove {name}",
-    "count": "{count} selected"
+    "count": "{count} selected",
+    "all": "All, including future ones",
+    "allArea": "{area, select, projects {All projects} knowledge {All knowledge} other {All bases}}, including future ones"
   }
 }

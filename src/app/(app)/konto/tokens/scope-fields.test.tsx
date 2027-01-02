@@ -88,10 +88,11 @@ const submit = () =>
     fireEvent.submit(document.querySelector("form")!);
   });
 const sent = () => vi.mocked(changeApiToken).mock.lastCall![2];
-const render = (token: TokenSettings = settings) =>
+const render = (token: TokenSettings = settings, offered = workspaces) =>
   renderWithTexts(
     <EditTokenForm
-      {...{ token, workspaces }}
+      {...{ token }}
+      workspaces={offered}
       most={{ requests: 600, changes: 6000, concurrent: 10 }}
       today="2026-01-01"
       onDone={() => {}}
@@ -203,4 +204,121 @@ it("offers every place as a checkbox without a script", () => {
     false,
   ]);
   expect(boxes("teamspace")).toHaveLength(1);
+});
+
+/** Without the many projects, so that the list draws all of it. */
+const few = workspaces.map((workspace) => ({
+  ...workspace,
+  projects: workspace.projects.slice(0, 3),
+}));
+const allOption = async (what: string) => {
+  await click(button(`${what} wählen`));
+  await click(
+    await screen.findByRole(
+      "option",
+      { name: "Alle, auch künftige", hidden: true },
+      { timeout: 15_000 },
+    ),
+  );
+};
+const removals = () =>
+  screen.queryAllByRole("button", {
+    name: "Alle, auch künftige entfernen",
+    hidden: true,
+  });
+const withAreas: TokenSettings = {
+  ...settings,
+  scope: {
+    ...scope,
+    workspaces: [{ id: "gone", name: "Früher" }],
+    projects: [],
+    areas: {
+      projects: [
+        { id: "a", name: "A" },
+        { id: "lost", name: null },
+      ],
+      knowledge: [],
+      bases: [{ id: "b", name: "B" }],
+    },
+  },
+};
+
+it("chooses all projects instead of single ones and brings these back", async () => {
+  vi.mocked(changeApiToken).mockResolvedValue({ status: "invalid_name" });
+  render(settings, few);
+  await allOption("Projekte");
+  await submit();
+  expect(sent()).toMatchObject({
+    workspaceIds: ["b", "gone"],
+    projectIds: ["x"],
+    areas: { projects: ["a"], knowledge: [], bases: [] },
+  });
+  // The refusal keeps it, and single places cannot be chosen beside it.
+  expect(removals()).toHaveLength(1);
+  expect(
+    screen.queryByRole("button", { name: "Zaun entfernen", hidden: true }),
+  ).toBeNull();
+  await click(removals()[0]!);
+  await submit();
+  expect(sent()).toMatchObject({
+    projectIds: ["x", "p1", "p2"],
+    areas: { projects: [] },
+  });
+});
+
+it("leaves no access in an area whose only entry is removed", async () => {
+  vi.mocked(changeApiToken).mockResolvedValue({ status: "empty_scope" });
+  render(withAreas, few);
+  // Of A and of B.
+  await click(removals()[0]!);
+  await submit();
+  expect(sent()).toMatchObject({
+    workspaceIds: ["gone"],
+    projectIds: [],
+    areas: { projects: ["lost"], knowledge: [], bases: ["b"] },
+  });
+});
+
+it("saves whole areas unchanged, in two workspaces and out of reach, and drops those on request", async () => {
+  vi.mocked(changeApiToken).mockResolvedValue({ status: "invalid_name" });
+  render(withAreas, few);
+  await submit();
+  // Projects are set to no access and keep their area.
+  expect(sent()).toMatchObject({
+    workspaceIds: ["gone"],
+    projectIds: [],
+    areas: { projects: ["lost", "a"], knowledge: [], bases: ["b"] },
+  });
+  await click(button(/^Alle Projekte, auch künftige: .* entfernen$/));
+  await submit();
+  expect(sent().areas).toEqual({
+    projects: ["a"],
+    knowledge: [],
+    bases: ["b"],
+  });
+});
+
+it("offers a checkbox for all places of each area and workspace without a script", () => {
+  const markup = renderToString(
+    <NextIntlClientProvider locale="de" messages={{ frame }}>
+      <TokenFields
+        shown={{ ...EMPTY, scope: ["some"], "areas.projects": ["b"] }}
+        workspaces={workspaces}
+        most={{ requests: 600, changes: 6000, concurrent: 10 }}
+        refusal={null}
+      />
+    </NextIntlClientProvider>,
+  );
+  const page = document.createElement("div");
+  page.innerHTML = markup;
+  for (const area of ["projects", "knowledge", "bases"]) {
+    const boxes = [
+      ...page.querySelectorAll<HTMLInputElement>(`input[name="areas.${area}"]`),
+    ];
+    expect(boxes.map((box) => box.value)).toEqual(["a", "b"]);
+    expect(boxes.map((box) => box.defaultChecked)).toEqual([
+      false,
+      area === "projects",
+    ]);
+  }
 });

@@ -129,6 +129,11 @@ function readForm(form: FormData) {
     teamspaceIds: listed("teamspace"),
     baseIds: listed("base"),
     personalIds: listed("personal"),
+    areas: {
+      projects: listed("areas.projects"),
+      knowledge: listed("areas.knowledge"),
+      bases: listed("areas.bases"),
+    },
     excludesPersonal: form.has("excludesPersonal"),
     limits: enteredLimits(form),
   };

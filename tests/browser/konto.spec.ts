@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 import {
   expect,
@@ -184,6 +184,8 @@ for (const width of [375, 1280]) {
     const choose = sheet.getByRole("button", { name: "Projekte wählen" });
     await choose.press("Enter");
     const projects = sheet.getByRole("option", { name: member.project.name });
+    // Behind "all, including future ones".
+    await page.keyboard.press("ArrowDown");
     await expect(projects).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(projects).toHaveAttribute("aria-selected", "true");
@@ -315,6 +317,65 @@ for (const width of [375, 1280]) {
     await noOverflow();
   });
 }
+
+test("keeps all projects, also later ones, beside a teamspace", async ({
+  page,
+  member,
+}) => {
+  const teamspace = randomUUID();
+  sql(`INSERT INTO app.teamspace (id, workspace_id, name) VALUES ('${teamspace}', '${member.workspace.id}', 'Werkstatt');
+INSERT INTO app.place_member (place_id, workspace_id, kind, user_id, role_id)
+  VALUES ('${teamspace}', '${member.workspace.id}', 'teamspace', '${member.userId}', (SELECT id FROM app.role WHERE workspace_id IS NULL AND key = 'project_editor'));`);
+  await member.signIn();
+  await page.goto("/konto/tokens");
+  const add = button(page, "Agent");
+  await hydrated(add);
+  await add.click();
+  const agent = page.getByRole("dialog", { name: "Agent anlegen" });
+  await agent.getByRole("textbox", { name: /^Name/ }).fill("Planer");
+  await agent.getByRole("button", { name: "Anlegen" }).click();
+  await expect(agent).toHaveCount(0);
+  await button(page, "Aktionen für Planer").click();
+  await page.getByRole("menuitem", { name: "Token anlegen…" }).click();
+  const sheet = page.getByRole("dialog", { name: "Token für „Planer“" });
+  await sheet.getByRole("textbox", { name: /^Wo läuft er/ }).fill("Server");
+  await sheet
+    .getByRole("group", {
+      name: `Umfang im Workspace ${member.workspace.name}`,
+    })
+    .getByRole("button", { name: "Einzelne Orte" })
+    .click();
+  const chosen = (form: Locator, what: string) =>
+    form.getByRole("list", { name: `Gewählt: ${what}` });
+  const knowledge = "Teamspaces und persönliche Bereiche";
+  for (const [what, name] of [
+    ["Projekte", "Alle, auch künftige"],
+    [knowledge, "Werkstatt"],
+  ] as const) {
+    await sheet.getByRole("button", { name: `${what} wählen` }).click();
+    await sheet.getByRole("option", { name, exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(chosen(sheet, what)).toContainText(name);
+  }
+  await sheet.getByRole("button", { name: "Anlegen" }).click();
+  await expect(sheet.getByTestId("new-token")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  const scope = `Alle Projekte im Workspace ${member.workspace.name}, auch künftige, Teamspace Werkstatt (Workspace ${member.workspace.name})`;
+  await expect(page.getByRole("main")).toContainText(scope);
+
+  await button(page, "Aktionen für Token Server").click();
+  await page.getByRole("menuitem", { name: "Bearbeiten…" }).click();
+  const form = page.getByRole("dialog", {
+    name: "Token „Server“ bearbeiten",
+  });
+  await expect(chosen(form, "Projekte")).toContainText("Alle, auch künftige");
+  await expect(chosen(form, knowledge)).toContainText("Werkstatt");
+  await form.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Das Token ist geändert.")).toBeVisible();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole("main")).toContainText(scope);
+});
 
 test("changes name and password, which ends the other sessions", async ({
   page,

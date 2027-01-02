@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { TokenLimits } from "@/lib/rate-limit/values";
 import { TOKEN_NAME_MAX_LENGTH } from "@/lib/tokens/name";
 import { Button } from "@/app/_ui/button";
@@ -11,8 +12,9 @@ import { Field, Notice, SubmitButton } from "@/app/_ui/form";
 import { PlaceChoice, type PlaceOption } from "@/app/_ui/place-choice";
 import { SecretOnce } from "@/app/_ui/secret-once";
 import { Sign } from "@/app/_ui/symbol";
+import { useScript } from "@/app/_ui/use-script";
 import { DEFAULT_TOKEN_EXPIRY } from "@/lib/tokens/expiry";
-import type { TokenAccess } from "@/lib/tokens/levels";
+import type { TokenAccess, TokenArea } from "@/lib/tokens/levels";
 import {
   expiryError,
   ExpiryField,
@@ -46,6 +48,8 @@ export type TokenSettings = TokenAccess & {
   name: string;
   version: number;
   followsAgent: boolean;
+  /** Of which it gets all places, also later ones. */
+  followsAreas: TokenArea[];
   places: TokenPlace[];
   limits: TokenLimits;
   end: TokenEnd;
@@ -62,7 +66,10 @@ type Shared = {
   onDone: () => void;
 };
 
-const EMPTY: Values = { ...SHARED_EMPTY, place: [] };
+const EMPTY: Values = { ...SHARED_EMPTY, place: [], areas: [] };
+
+/** The id under which all places of an area are chosen, beside the ids of single places. */
+const allId = (area: string) => `all:${area}`;
 
 const AREA_PLACES = {
   projects: { kind: "project", what: "Projekte" },
@@ -70,10 +77,14 @@ const AREA_PLACES = {
   bases: { kind: "base", what: "Bases" },
 } as const;
 
-/** The chosen places. What is shown replaces them until somebody has chosen. */
+/** The chosen places and whole areas. What is shown replaces them until somebody has chosen. */
 function usePlaces(shown: Values, onEdit: () => void) {
-  const key = JSON.stringify(shown.place);
-  const start = () => ({ key, touched: false, ids: shown.place! });
+  const key = JSON.stringify([shown.place, shown.areas]);
+  const start = () => ({
+    key,
+    touched: false,
+    ids: [...shown.place!, ...shown.areas!.map(allId)],
+  });
   const [kept, setKept] = useState(start);
   const state = kept.touched || kept.key === key ? kept : start();
   if (state !== kept) setKept(state);
@@ -120,24 +131,39 @@ function Fields({
   const scopeRefused = refusal?.invalid?.includes("scope");
   const levelsRefused = refusal?.invalid?.includes("levels");
   const choice = usePlaces(shown, onEdit);
+  const t = useTranslations("frame.choice");
+  const hasScript = useScript();
   const option = ({ id, name, kind }: TokenPlace): PlaceOption => ({
     id,
     name,
     field: "place",
     sign: kind && <Sign kind={kind} id={id} />,
   });
-  const choose = (what: string, offered: TokenPlace[], pick = true) => (
+  const choose = (what: string, options: PlaceOption[], chosen: string[]) => (
     <PlaceChoice
       what={what}
-      options={offered.map(option)}
-      chosen={offered
-        .map(({ id }) => id)
-        .filter((id) => choice.ids.includes(id))}
-      pick={pick}
+      options={options}
+      chosen={chosen}
       pickerClass="group-has-[option[value=none]:checked]/area:hidden"
       onToggle={choice.toggle}
     />
   );
+  /** With all places of the area its single ones are neither chosen nor sent, but are remembered. */
+  function chooseIn(area: TokenArea) {
+    const { kind, what } = AREA_PLACES[area];
+    const all = allId(area);
+    const isAll = hasScript && choice.ids.includes(all);
+    const options = [
+      { id: all, name: t("all"), field: "areas", value: area },
+      ...places
+        .filter((place) => place.kind === kind)
+        .map((place) => ({ ...option(place), disabled: isAll })),
+    ];
+    const chosen = options
+      .map(({ id }) => id)
+      .filter((id) => choice.ids.includes(id));
+    return choose(what, options, isAll ? [all] : chosen);
+  }
   const goneLeft = gone.filter(({ id }) => choice.ids.includes(id));
   return (
     <>
@@ -181,7 +207,13 @@ function Fields({
                   Dort hat der Agent keine Rolle mehr. Es bleibt im Umfang, bis
                   du es entfernst.
                 </p>
-                {choose("Ohne Rolle", gone, false)}
+                <PlaceChoice
+                  what="Ohne Rolle"
+                  options={gone.map(option)}
+                  chosen={goneLeft.map(({ id }) => id)}
+                  pick={false}
+                  onToggle={choice.toggle}
+                />
               </>
             )}
           </div>
@@ -190,15 +222,11 @@ function Fields({
         <AccessFields
           {...{ shown, refusal }}
           workspaceAgent
-          areaExtra={(area) => {
-            const { kind, what } = AREA_PLACES[area];
-            const offered = places.filter((place) => place.kind === kind);
-            return offered.length === 0 ? null : (
-              <div className="group-has-[input[value=all]:checked]/scope:hidden">
-                {choose(what, offered)}
-              </div>
-            );
-          }}
+          areaExtra={(area) => (
+            <div className="group-has-[input[value=all]:checked]/scope:hidden">
+              {chooseIn(area)}
+            </div>
+          )}
         />
       </div>
       <LimitFields {...{ shown, most, stored, refusal }} />
@@ -273,14 +301,23 @@ export function CreateAgentTokenForm(props: Shared) {
   );
 }
 
-function valuesOf(token: TokenSettings): Values {
+function valuesOf(token: TokenSettings, places: TokenPlace[]): Values {
+  // The server keeps these by their area. Chosen one by one as well, they would stay when the area is removed.
+  const followed = places
+    .filter(({ kind }) =>
+      token.followsAreas.some((area) => AREA_PLACES[area].kind === kind),
+    )
+    .map(({ id }) => id);
   return {
     ...EMPTY,
     name: [token.name],
     expiry: ["keep"],
     ...accessValues(token),
     scope: [token.followsAgent ? "all" : "some"],
-    place: token.places.map(({ id }) => id),
+    place: token.places
+      .map(({ id }) => id)
+      .filter((id) => !followed.includes(id)),
+    areas: token.followsAreas,
     ...Object.fromEntries(
       LIMIT_FIELDS.map(([name]) => {
         const limit = token.limits[name];
@@ -305,7 +342,7 @@ export function EditAgentTokenForm(
   // The answer whose question is closed.
   const [answered, setAnswered] = useState<TokenState>(null);
   const refused = state && state.token === undefined ? state : null;
-  const { shown, form, edit } = useDraft(valuesOf(token), {
+  const { shown, form, edit } = useDraft(valuesOf(token, places), {
     answer: state,
     unsaved: refused ? { ...EMPTY, ...refused.entered } : undefined,
     fields: (values) => values,

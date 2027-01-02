@@ -312,10 +312,15 @@ it("offers own projects and bases apart from those of the team", async () => {
       .getAllByRole("option", { hidden: true })
       .map((option) => option.textContent);
   await openPicker("Projekte");
-  expect(names("Projekte")).toEqual(["Zaun", "Gartenpersönlich"]);
+  expect(names("Projekte")).toEqual([
+    "Alle, auch künftige",
+    "Zaun",
+    "Gartenpersönlich",
+  ]);
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   await openPicker("Bases");
   expect(names("Bases")).toEqual([
+    "Alle, auch künftige",
     "Lager",
     "Altarchiviert",
     "Lesestoffpersönlich",

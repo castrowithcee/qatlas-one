@@ -19,6 +19,7 @@ import {
   type CreateWorkspaceAgentResult,
   type DeleteWorkspaceAgentResult,
 } from "@/lib/agents/workspace";
+import type { TokenArea } from "@/lib/tokens/levels";
 import {
   enteredAccess,
   enteredExpiry,
@@ -164,6 +165,10 @@ function readToken(form: FormData): AgentTokenInput {
     // The boxes stay ticked behind "all"; they are hidden then and do not count.
     placeIds:
       form.get("scope") === "all" ? null : form.getAll("place").map(String),
+    areas:
+      form.get("scope") === "all"
+        ? []
+        : (form.getAll("areas").map(String) as TokenArea[]),
     limits: enteredLimits(form),
   };
 }
