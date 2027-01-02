@@ -58,5 +58,6 @@ export const SETTING_LABELS: Record<string, string> = {
   "backup.external": "Eigene Sicherung",
   "sync.stream_limits": "Grenzen offener Verbindungen",
   "api.limits": "Grenzen der API",
+  "workflows.limits": "Grenzen von Workflows",
   "sign_in.turnstile": "Turnstile für die Anmeldung",
 };

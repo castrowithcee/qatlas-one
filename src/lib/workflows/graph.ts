@@ -28,12 +28,22 @@ export function createGraph(
     return reached;
   };
 
+  /** What comes after this outlet of the step. */
+  const after = (stepId: string, outlet: string) =>
+    reach(
+      (ways.get(stepId) ?? [])
+        .filter((way) => way.outlet === outlet)
+        .map(({ to }) => to),
+    );
   const reachable = reach(starts);
   const around = new Map<string, Set<string>>();
   return {
     reachable,
     isInCircle: (id: string) =>
       reach((ways.get(id) ?? []).map(({ to }) => to)).has(id),
+    /** Whether the step follows on both outlets of the repetition, so that nobody could tell how often it comes. */
+    isInAndAfter: (repetition: string, id: string) =>
+      after(repetition, "each").has(id) && after(repetition, "done").has(id),
     /** Whether every way to the step has passed the earlier one, and left it by this outlet if one is given. */
     isBefore: (earlier: string, id: string, outlet?: string) => {
       const key = `${earlier}.${outlet ?? ""}`;

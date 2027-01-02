@@ -337,7 +337,8 @@
     "unknown_data": "“{setting}” names “{value}”. There is no such data.",
     "unavailable_data": "“{setting}” names “{value}”. That step does not come before on every way.",
     "unfit_data": "“{setting}” names “{value}”. That data does not fit here.",
-    "not_runnable": "This step cannot be carried out yet. So far only a trigger followed by one simple action can be published."
+    "unfit_comparison": "“{setting}” compares with “{value}”, which this data does not take.",
+    "in_and_after": "This step is on the way of a pass and on the way after the repetition. Remove one of the connections and add the step again for the other way."
   },
   "trash": {
     "title": "Workflows",

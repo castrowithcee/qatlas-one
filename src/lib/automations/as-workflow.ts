@@ -1,4 +1,3 @@
-import type { Finding } from "@/lib/workflows/check";
 import { readValue, textParts } from "@/lib/workflows/data";
 import {
   NEXT,
@@ -20,8 +19,8 @@ import {
 } from "./rules";
 
 /**
- * A rule as a workflow of two steps and back, and what of a workflow goes beyond a rule. Without database access and
- * without a check: what is wrong with a rule stays wrong with its workflow.
+ * A rule as a workflow of two steps and back. Without database access and without a check: what is wrong with a rule stays
+ * wrong with its workflow.
  */
 
 type OrHidden<Action> = Action extends { type: "create_task" }
@@ -219,7 +218,7 @@ function beginning({ steps, connections }: Workflow) {
   return { trigger, next: steps.find(({ id }) => id === way?.to) };
 }
 
-/** The rule that does the same as a workflow without findings, null when there is none. */
+/** The rule that does the same as a workflow without findings, null when there is none. As app.rule_action. */
 export function ruleOfWorkflow(workflow: Workflow): AnyRule | null {
   const { trigger, next } = beginning(workflow);
   if (!trigger || !next) return null;
@@ -227,21 +226,4 @@ export function ruleOfWorkflow(workflow: Workflow): AnyRule | null {
   const action = actionOf(next, trigger);
   const { type, settings } = trigger;
   return action && ({ trigger: { type, ...settings }, action } as AnyRule);
-}
-
-/**
- * The steps that nothing carries out yet, because the worker knows rules alone. The only place that keeps such a
- * workflow from being published.
- */
-export function findNotRunnable(workflow: Workflow): Finding[] {
-  const { trigger, next } = beginning(workflow);
-  const runs = trigger && next && actionOf(next, trigger) ? next : null;
-  return workflow.steps
-    .filter((step) => step !== trigger && step !== runs)
-    .map(({ id }) => ({
-      code: "not_runnable",
-      stepId: id,
-      setting: null,
-      value: null,
-    }));
 }

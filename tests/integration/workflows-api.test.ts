@@ -168,7 +168,7 @@ describe("a workflow over the API", () => {
       });
       expect(made).not.toHaveProperty("document");
       // Only a project has tasks that could set it off.
-      expect(made.findings.length === 0).toBe(false);
+      expect(made.findings.length === 0).toBe(kind === "project");
       const listed = await ok<Page>(call(auto, "GET", `${path}/workflows`));
       expect(listed.data.map(({ id }) => id)).toContain(made.id);
       expect(listed.data[0]).not.toHaveProperty("document");
@@ -285,13 +285,16 @@ describe("a workflow over the API", () => {
       (await ok<Page>(call(auto, "GET", `${project}/workflows?limit=100`))).data
         .length;
     const before = await count();
-    await failure(
-      call(auto, "POST", `${project}/workflows`, {
-        document: three(),
-        publish: true,
-      }),
-      422,
-    );
+    for (const [document, status] of [
+      [{ ...three(), connections: [] }, 422],
+      // Nothing is missing, but there is no such project.
+      [three(randomUUID()), 400],
+    ] as const) {
+      await failure(
+        call(auto, "POST", `${project}/workflows`, { document, publish: true }),
+        status,
+      );
+    }
     expect(await count()).toBe(before);
   });
 

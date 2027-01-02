@@ -18,6 +18,7 @@ export type SetUpByToken = {
   url: string | null;
   /** Types as in src/lib/automations, null for a webhook. */
   trigger: string | null;
+  /** Also null for a workflow that is more than a rule. */
   action: string | null;
 };
 
