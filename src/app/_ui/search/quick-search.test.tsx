@@ -363,7 +363,7 @@ describe("QuickSearch", () => {
       />,
     );
     await wait(0);
-    expect(asked[1]!.url.searchParams.get("archived")).toBe("true");
+    expect(asked[1]!.url.searchParams.get("archived")).toBeNull();
     expect(
       screen
         .getByRole("link", { name: "Suche mit Filtern öffnen" })

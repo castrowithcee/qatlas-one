@@ -21,16 +21,11 @@ export const scopeFilters = ({
     ? { [BELOW_PAGE]: [id] }
     : { ort: [id], ...(archived && { [STATE]: [ARCHIVED] }) };
 
-/** The same scope as parameters of the API. */
+/** The same scope as parameters of the API. What is in a place counts there, archived or not. */
 export const scopeParams = (
   scope: SearchScope | undefined,
 ): Record<string, string> =>
-  scope?.kind === "page"
-    ? { page: scope.id }
-    : {
-        archived: String(scope?.archived ?? false),
-        ...(scope && { place: scope.id }),
-      };
+  scope ? { [scope.kind]: scope.id } : { archived: "false" };
 
 const ASKED = "qatlas-one:search";
 type Asked = CustomEvent<SearchScope>;
