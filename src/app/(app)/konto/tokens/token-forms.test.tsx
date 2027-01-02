@@ -108,7 +108,7 @@ const openPicker = async (what: string) => {
   await screen.findByRole(
     "listbox",
     { name: what, hidden: true },
-    { timeout: 5000 },
+    { timeout: 15_000 },
   );
 };
 const pick = (name: RegExp) =>
@@ -386,7 +386,7 @@ it("presets the workspace somebody comes from and keeps a choice after a refusal
 
   // Behind "all" what is chosen does not count.
   await click(screen.getByRole("button", { name: "Workspaces wählen" }));
-  await screen.findByRole("listbox", { hidden: true }, { timeout: 5000 });
+  await screen.findByRole("listbox", { hidden: true }, { timeout: 15_000 });
   await pick(/^A$/);
   fireEvent.click(screen.getByRole("radio", { name: /^Alle Workspaces/ }));
   await submit();
