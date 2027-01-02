@@ -8,9 +8,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { selectOf } from "@/app/_ui/select-test";
-import { renderWithTexts as render } from "@/i18n/test-texts";
+import { renderWithTexts } from "@/i18n/test-texts";
 import { createAgent, deleteAgent, changeAgent } from "@/lib/agents";
-import { changeConnection, endConnection } from "@/lib/assistants";
+import {
+  changeConnection,
+  endConnection,
+  renameConnection,
+} from "@/lib/assistants";
 import { actorLabel } from "@/lib/tasks/actor-label";
 import { changeApiToken, createApiToken, revokeApiToken } from "@/lib/tokens";
 import { listSetUpByToken } from "@/lib/tokens/set-up";
@@ -35,6 +39,7 @@ vi.mock("@/lib/tokens/set-up", () => ({ listSetUpByToken: vi.fn() }));
 vi.mock("@/lib/assistants", () => ({
   changeConnection: vi.fn(),
   endConnection: vi.fn(),
+  renameConnection: vi.fn(),
 }));
 
 vi.mock("@/lib/agents", () => ({
@@ -114,7 +119,7 @@ const submit = () =>
   });
 
 it("keeps the restrictions of a token after a refusal and names a wrong limit", async () => {
-  render(
+  renderWithTexts(
     <AgentMenu
       agent={{ id: "g", name: "Martina", description: "" }}
       onNotice={() => {}}
@@ -220,7 +225,7 @@ it("asks before it revokes a token, and offers nothing for a revoked one", async
     used: "nie",
     settings,
   };
-  render(
+  renderWithTexts(
     <TokenTable
       agents={[{ id: "g", name: "Martina", description: "Redaktion" }]}
       offered={null}
@@ -263,7 +268,7 @@ it("asks before it revokes a token, and offers nothing for a revoked one", async
 
 it("offers own projects and bases apart from those of the team", async () => {
   const project = { archived: false, personal: false };
-  render(
+  renderWithTexts(
     <CreateTokenForm
       agent={{ id: "g", name: "Martina" }}
       accountId="u"
@@ -309,7 +314,7 @@ it("offers own projects and bases apart from those of the team", async () => {
 });
 
 it("previews the name of the agent as the history will show it", () => {
-  render(
+  renderWithTexts(
     <CreateTokenForm
       agent={{ id: "g", name: "Martina" }}
       accountId="u"
@@ -340,7 +345,7 @@ it("presets the workspace somebody comes from and keeps a choice after a refusal
     cleanup();
     sessionStorage.clear();
     if (last) sessionStorage.setItem("qatlas-one-last-work:u", last);
-    render(
+    renderWithTexts(
       <CreateTokenForm
         agent={{ id: "g", name: "Martina" }}
         accountId="u"
@@ -392,7 +397,7 @@ it("presets the workspace somebody comes from and keeps a choice after a refusal
 });
 
 it("marks a token for all workspaces in the list", () => {
-  render(
+  renderWithTexts(
     <TokenTable
       agents={[{ id: "g", name: "Martina", description: "" }]}
       offered={null}
@@ -421,7 +426,7 @@ it("changes a token from what it is, and asks before it gets more", async () => 
     ...{ id: "p", name: "Zaun", archived: false, personal: false },
   };
   const gone = { name: null, workspaceId: null, workspaceName: null };
-  render(
+  renderWithTexts(
     <TokenTable
       agents={[{ id: "g", name: "Martina", description: "" }]}
       offered={{
@@ -578,7 +583,7 @@ it("changes a token from what it is, and asks before it gets more", async () => 
 });
 
 it("creates an agent and keeps the input after a refusal", async () => {
-  render(<NewAgentButton />);
+  renderWithTexts(<NewAgentButton />);
   await click(screen.getByRole("button", { name: "Agent" }));
   fireEvent.input(input("textbox", /^Name/), { target: { value: "Martina" } });
   fireEvent.input(input("textbox", /^Rolle/), { target: { value: "Text" } });
@@ -603,7 +608,7 @@ it("creates an agent and keeps the input after a refusal", async () => {
 
 it("renames an agent and asks before it deletes one", async () => {
   const onNotice = vi.fn();
-  render(
+  renderWithTexts(
     <AgentMenu
       agent={{ id: "g", name: "Martina", description: "Redaktion" }}
       offered={null}
@@ -640,7 +645,7 @@ it("renames an agent and asks before it deletes one", async () => {
 });
 
 it("says at the levels that a token needs access somewhere, and offers reading only from before to nobody", async () => {
-  render(
+  renderWithTexts(
     <CreateTokenForm
       agent={{ id: "g", name: "Martina" }}
       accountId="u"
@@ -704,6 +709,7 @@ const connection = {
   id: "c",
   agent: { id: "g", name: "Claude" },
   name: "Claude",
+  assistant: "Claude",
   scope: "Workspace W",
   rights: "Projekte: Bearbeiten",
   created: "1. Jan. 2026",
@@ -713,7 +719,7 @@ const connection = {
 };
 
 it("shows a connection at its agent, without anything of a token, and ends it after asking", async () => {
-  render(
+  renderWithTexts(
     <TokenTable
       agents={[{ id: "g", name: "Claude", description: "" }]}
       tokens={[]}
@@ -728,7 +734,9 @@ it("shows a connection at its agent, without anything of a token, and ends it af
       }}
     />,
   );
-  const list = screen.getByRole("list", { name: "Agent Claude" });
+  const list = screen.getByRole("list", {
+    name: "Verbindungen von Agent Claude",
+  });
   expect(list.textContent).toContain("Zuletzt genutzt: nie");
   expect(list.textContent).not.toContain("Noch kein Token");
   await click(screen.getByRole("button", { name: "Aktionen für Claude" }));
@@ -738,7 +746,7 @@ it("shows a connection at its agent, without anything of a token, and ends it af
 
   await click(
     screen.getByRole("button", {
-      name: "Aktionen für die Verbindung mit Claude",
+      name: "Aktionen für die Verbindung „Claude“",
     }),
   );
   await click(
@@ -748,7 +756,7 @@ it("shows a connection at its agent, without anything of a token, and ends it af
     }),
   );
   expect(document.body.textContent).toContain(
-    "Claude verliert sofort den Zugang. Was er geschrieben hat, bleibt.",
+    "Claude verliert über diese Verbindung sofort den Zugang. Was er geschrieben hat, bleibt.",
   );
   expect(endConnection).not.toHaveBeenCalled();
   vi.mocked(endConnection).mockResolvedValue({ status: "revoked" });
@@ -761,7 +769,7 @@ it("changes a connection with its rights and personal areas said, and asks befor
     status: "needs_confirmation",
     gains: [{ kind: "right", right: "delete" }],
   });
-  render(
+  renderWithTexts(
     <TokenTable
       agents={[{ id: "g", name: "Claude", description: "" }]}
       tokens={[]}
@@ -778,13 +786,13 @@ it("changes a connection with its rights and personal areas said, and asks befor
   );
   await click(
     screen.getByRole("button", {
-      name: "Aktionen für die Verbindung mit Claude",
+      name: "Aktionen für die Verbindung „Claude“",
     }),
   );
   await click(
     within(
       screen.getByRole("menu", {
-        name: "Aktionen für die Verbindung mit Claude",
+        name: "Aktionen für die Verbindung „Claude“",
         hidden: true,
       }),
     ).getByRole("menuitem", { name: "Bearbeiten…", hidden: true }),
@@ -808,6 +816,47 @@ it("changes a connection with its rights and personal areas said, and asks befor
   );
 });
 
+it("tells the connections of one assistant apart by their names, and renames one", async () => {
+  const named = ["Notebook Büro", "Notebook Küche"].map((name, i) => ({
+    ...connection,
+    id: `c${i}`,
+    name,
+    agent: { id: `g${i}`, name: i ? "Claude (2)" : "Claude" },
+  }));
+  renderWithTexts(
+    <TokenTable
+      agents={named.map(({ agent }) => ({ ...agent, description: "" }))}
+      tokens={[]}
+      connections={named}
+      offered={null}
+    />,
+  );
+  expect(screen.getByText("Notebook Büro")).toBeDefined();
+  expect(screen.getByText("Notebook Küche")).toBeDefined();
+  // Neither of the agents has a place among the tokens.
+  expect(screen.queryByRole("list", { name: /^Agent / })).toBeNull();
+
+  const actions = "Aktionen für die Verbindung „Notebook Büro“";
+  await click(screen.getByRole("button", { name: actions }));
+  await click(
+    within(screen.getByRole("menu", { name: actions, hidden: true })).getByRole(
+      "menuitem",
+      { name: "Umbenennen…", hidden: true },
+    ),
+  );
+  fireEvent.change(
+    screen.getByRole("textbox", { name: /^Name/, hidden: true }),
+    { target: { value: "Rechner" } },
+  );
+  vi.mocked(renameConnection).mockResolvedValue({ status: "renamed" });
+  await submit();
+  expect(renameConnection).toHaveBeenCalledWith(
+    expect.anything(),
+    "c0",
+    "Rechner",
+  );
+});
+
 const EXPIRY = { name: "Gültig", hidden: true } as const;
 const expiry = () => selectOf(screen.getByRole("combobox", EXPIRY));
 const chooseExpiry = (value: string) =>
@@ -818,7 +867,7 @@ const offeredEnds = () => [...expiry().options].map((option) => option.text);
 const sentExpiry = (input: unknown) => (input as { expiry?: unknown }).expiry;
 
 it("offers every end for a new token, 90 days to begin with, and an own date from today", async () => {
-  render(
+  renderWithTexts(
     <CreateTokenForm
       agent={{ id: "g", name: "Martina" }}
       accountId="u"
@@ -868,7 +917,7 @@ it("marks an expired token apart from a revoked one and keeps its end unless it 
     ...{ scope: null, rights: "Nur lesen", limits: null },
     ...{ created: "1. Jan. 2026", used: "nie", revoked: null },
   };
-  render(
+  renderWithTexts(
     <TokenTable
       agents={[{ id: "g", name: "Martina", description: "" }]}
       offered={{
@@ -924,7 +973,7 @@ it("marks an expired token apart from a revoked one and keeps its end unless it 
 });
 
 it("says what turning on webhooks and rules means", () => {
-  render(
+  renderWithTexts(
     <EditTokenForm
       token={settings}
       workspaces={[]}
@@ -954,7 +1003,7 @@ it("names at revoking what the token has set up, and revokes also if that fails"
   };
   const ask = async () => {
     cleanup();
-    render(
+    renderWithTexts(
       <TokenTable
         agents={[{ id: "g", name: "Martina", description: "" }]}
         tokens={[row]}
