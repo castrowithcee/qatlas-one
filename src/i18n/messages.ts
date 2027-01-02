@@ -6,6 +6,7 @@ export const MESSAGE_AREAS = [
   "appearance",
   "cards",
   "connections",
+  "tokens",
   "workflows",
 ] as const;
 export type MessageArea = (typeof MESSAGE_AREAS)[number];

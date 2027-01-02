@@ -57,6 +57,10 @@ const reachableName = z.string().nullable().meta({
   description: "Null when the account no longer reaches it.",
 });
 
+const scopedWorkspaces = z.array(
+  z.object({ id: z.uuid(), name: reachableName }),
+);
+
 const scopedPlaces = z.array(
   z.object({
     id: z.uuid(),
@@ -101,23 +105,31 @@ export const meSchema = accountSchema.extend({
         }),
       scope: z
         .object({
-          workspaces: z
-            .array(z.object({ id: z.uuid(), name: reachableName }))
+          workspaces: scopedWorkspaces.meta({
+            description:
+              "Reachable with everything in them that the account sees, personal areas with their projects and bases included unless excludesPersonal is true.",
+          }),
+          areas: z
+            .object(
+              Object.fromEntries(
+                TOKEN_AREAS.map((area) => [area, scopedWorkspaces]),
+              ) as Record<TokenArea, typeof scopedWorkspaces>,
+            )
             .meta({
               description:
-                "Reachable with everything in them that the account sees, personal areas with their projects and bases included unless excludesPersonal is true.",
+                "By area the workspaces in which the token reaches all places of that area that the account sees, also later ones, personal ones included unless excludesPersonal is true. With the level 'manage' in the area it creates places there. None of them is reachable as a whole: what concerns the whole workspace needs it in workspaces.",
             }),
           projects: scopedPlaces.meta({
             description:
-              "Single projects; their workspace is reachable only with these, the teamspaces and the bases. What the account no longer reaches is listed here, even if it was another kind of place.",
+              "Single projects; their workspace is reachable only with these, the teamspaces, the bases and its areas in areas. What the account no longer reaches is listed here, even if it was another kind of place.",
           }),
           teamspaces: scopedPlaces.meta({
             description:
-              "Single teamspaces; their workspace is reachable only with these, the projects and the bases.",
+              "Single teamspaces; their workspace is reachable only with these, the projects, the bases and its areas in areas.",
           }),
           bases: scopedPlaces.meta({
             description:
-              "Single bases; their workspace is reachable only with these, the projects and the teamspaces.",
+              "Single bases; their workspace is reachable only with these, the projects, the teamspaces and its areas in areas.",
           }),
           personal: scopedPlaces.meta({
             description:
@@ -127,7 +139,7 @@ export const meSchema = accountSchema.extend({
         .nullable()
         .meta({
           description:
-            "Workspaces, projects, teamspaces, bases and personal areas the token is restricted to, null without such a restriction.",
+            "Workspaces, areas of workspaces, projects, teamspaces, bases and personal areas the token is restricted to, null without such a restriction.",
         }),
       excludesPersonal: z.boolean().meta({
         description:
@@ -1017,7 +1029,7 @@ export const zugriffEndpoints: Endpoint[] = [
     path: "/api/v1/workspaces/{workspaceId}/projects",
     summary: "Create a project",
     description:
-      "Needs the permission to create projects in the workspace, which a token restricted to single places never has. The account becomes its manager, and with responsibleGroup that group gets its role. With personal it lies in the personal area of the account and needs the permission to have one instead: Nobody else sees it without an invitation into the project, owners of the workspace neither. The area is created with it when there is none yet. 403 for an account that may not have one, such as a guest, and for a token that leaves personal areas out or is restricted to single places.",
+      "Needs the permission to create projects in the workspace, which a token restricted to single places has only where it reaches all projects. The account becomes its manager, and with responsibleGroup that group gets its role. With personal it lies in the personal area of the account and needs the permission to have one instead: Nobody else sees it without an invitation into the project, owners of the workspace neither. The area is created with it when there is none yet. 403 for an account that may not have one, such as a guest, and for a token that leaves personal areas out, or that does not reach all projects of the workspace and the personal area of the account.",
     params: workspaceParamsSchema,
     body: projectCreationSchema,
     responses: { 201: projectSchema },

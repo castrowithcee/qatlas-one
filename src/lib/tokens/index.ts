@@ -13,18 +13,23 @@ import { DEFAULT_TOKEN_EXPIRY, tokenEnd, type TokenExpiry } from "./expiry";
 import { gainKey, gainsOf, type TokenGain, type TokenRights } from "./gains";
 import {
   resolveAccess,
+  TOKEN_AREAS,
   type AccessInput,
   type ChatLevel,
   type TokenAccess,
+  type TokenArea,
   type TokenLevels,
   type TokenRightsHeld,
 } from "./levels";
 import { normalizeTokenName } from "./name";
 import {
+  NO_AREAS,
+  placesByArea,
   resolveScope,
   type ScopeOption,
   type ScopeRefusal,
   type StoredScope,
+  type WholeAreas,
 } from "./scope";
 import { createApiTokenValue, hashApiToken, isApiTokenFormat } from "./token";
 
@@ -52,7 +57,10 @@ const LAST_USED_GRANULARITY_SECONDS = 60;
  * restriction still holds then.
  */
 export type TokenScope = {
-  workspaces: { id: string; name: string | null }[];
+  /** As a whole. */
+  workspaces: NamedWorkspace[];
+  /** By area the workspaces of which it reaches all places there, also later ones. None of them is reached as a whole. */
+  areas: Record<TokenArea, NamedWorkspace[]>;
   /** With every place the account no longer reaches, whatever its kind was. */
   projects: ScopedPlace[];
   teamspaces: ScopedPlace[];
@@ -60,6 +68,7 @@ export type TokenScope = {
   /** Personal areas, the own one or those the account is invited to. */
   personal: ScopedPlace[];
 };
+type NamedWorkspace = { id: string; name: string | null };
 type ScopedPlace = {
   id: string;
   name: string | null;
@@ -103,12 +112,16 @@ const scopedPlaces = (kind: PlaceKind, condition: string, name = "p.name") => `(
         LEFT JOIN ${kind} p ON p.id = s.id LEFT JOIN workspace w ON w.id = p.workspace_id
        WHERE ${condition})`;
 
-const SCOPE_COLUMNS = `t.read_only AS "readOnly", t.excludes_personal AS "excludesPersonal",
-  CASE WHEN t.workspace_ids IS NOT NULL THEN json_build_object(
-    'workspaces', (
+const namedWorkspaces = (column: string) => `(
       SELECT coalesce(json_agg(json_build_object('id', s.id, 'name', w.name)
                                ORDER BY lower(w.name), s.id), '[]')
-        FROM unnest(t.workspace_ids) AS s(id) LEFT JOIN workspace w ON w.id = s.id),
+        FROM unnest(t.${column}) AS s(id) LEFT JOIN workspace w ON w.id = s.id)`;
+
+const SCOPE_COLUMNS = `t.read_only AS "readOnly", t.excludes_personal AS "excludesPersonal",
+  CASE WHEN t.workspace_ids IS NOT NULL THEN json_build_object(
+    'workspaces', ${namedWorkspaces("workspace_ids")},
+    'areas', json_build_object('projects', ${namedWorkspaces("all_projects_in")},
+      'knowledge', ${namedWorkspaces("all_knowledge_in")}, 'bases', ${namedWorkspaces("all_bases_in")}),
     'projects', ${scopedPlaces("project", "pl.kind IS NULL OR pl.kind = 'project'")},
     'teamspaces', ${scopedPlaces("teamspace", "pl.kind = 'teamspace'")},
     'bases', ${scopedPlaces("base", "pl.kind = 'base'")},
@@ -119,6 +132,10 @@ export const LEVELS = `json_build_object('projects', t.projects_level, 'knowledg
                     'bases', t.bases_level)`;
 export const RIGHTS = `json_build_object('delete', t.can_delete, 'export', t.can_export, 'import', t.can_import,
                     'automate', t.can_automate)`;
+
+/** As WholeAreas. */
+export const AREAS = `json_build_object('projects', t.all_projects_in, 'knowledge', t.all_knowledge_in,
+                    'bases', t.all_bases_in)`;
 
 export const SUMMARY_COLUMNS = `t.id, t.label AS name, t.prefix,
   json_build_object('id', t.agent_id, 'name', t.name) AS agent, t.created_at AS "createdAt",
@@ -231,6 +248,11 @@ export type TokenInput = AccessInput & {
   /** Personal areas the account sees. */
   personalIds?: string[];
   /**
+   * By area the workspaces of which the token reaches all places there, also later ones. Knowledge has the personal areas
+   * as well, each project and base belongs to its own area wherever it lies.
+   */
+  areas?: Partial<WholeAreas>;
+  /**
    * Leaves out every personal area with its projects and bases, the own one and those the account is
    * invited to. Not together with personalIds or a project or base in one.
    */
@@ -294,6 +316,10 @@ export const accessValues = ({ levels, chat, rights }: TokenAccess) => [
 export const ACCESS_NAMES =
   "projects_level, knowledge_level, bases_level, can_delete, can_export, can_import, can_automate, chat_level";
 
+/** In the order of AREA_NAMES. */
+const areaValues = (areas: WholeAreas) => TOKEN_AREAS.map((a) => areas[a]);
+const AREA_NAMES = "all_projects_in, all_knowledge_in, all_bases_in";
+
 /** False once a new password has ended the session while this waited for lockAccountTokens. */
 export async function isStillSignedIn(
   client: PoolClient,
@@ -330,7 +356,7 @@ export const readExpiry = async (
 function chooseScope(
   options: ScopeOption[],
   input: TokenInput,
-  held?: { workspaceIds: string[]; placeIds: string[] },
+  held?: { workspaceIds: string[]; placeIds: string[]; areas: WholeAreas },
 ): StoredScope | ScopeRefusal {
   const scope = resolveScope(options, input, held);
   const choosesPersonal =
@@ -346,7 +372,7 @@ function chooseScope(
   return scope;
 }
 
-const NO_PLACES = { workspaceIds: [], placeIds: [] };
+const NO_PLACES = { workspaceIds: [], placeIds: [], areas: NO_AREAS };
 
 /** Whether a connection would name a workspace anew that keeps its assistant out. */
 async function namesShutOut(
@@ -358,18 +384,19 @@ async function namesShutOut(
 ): Promise<boolean> {
   // All workspaces name none, and after that nothing is new.
   if (!after.workspaceIds || !before.workspaceIds) return false;
-  const named = ({ workspaceIds, placeIds }: typeof before) =>
+  const named = ({ workspaceIds, placeIds, areas }: typeof before) =>
     options
-      .filter(
-        (option) =>
+      .filter((option) => {
+        const places = placesByArea(option);
+        return (
           workspaceIds!.includes(option.id) ||
-          [
-            ...option.projects,
-            ...option.teamspaces,
-            ...option.bases,
-            ...option.personal,
-          ].some(({ id }) => placeIds!.includes(id)),
-      )
+          TOKEN_AREAS.some(
+            (area) =>
+              areas[area].includes(option.id) ||
+              places[area].some(({ id }) => placeIds!.includes(id)),
+          )
+        );
+      })
       .map(({ id }) => id);
   const had = named(before);
   const added = named(after).filter((id) => !had.includes(id));
@@ -448,8 +475,9 @@ export async function addToken(
       `INSERT INTO api_token AS t
          (user_id, name, token_hash, prefix, read_only, workspace_ids, project_ids,
           excludes_personal, request_limit, change_limit, concurrency_limit, agent_id, ${ACCESS_NAMES},
-          client_id, assistant, label, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6::uuid[], $7::uuid[], $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+          client_id, assistant, label, expires_at, ${AREA_NAMES})
+       VALUES ($1, $2, $3, $4, $5, $6::uuid[], $7::uuid[], $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
+               $25::uuid[], $26::uuid[], $27::uuid[])
        RETURNING ${SUMMARY_COLUMNS}`,
       [
         accountId,
@@ -469,6 +497,7 @@ export async function addToken(
         key.assistant,
         key.label ?? null,
         ends?.toISOString() ?? null,
+        ...areaValues(scope.areas),
       ],
     );
     return { status: "created" as const, summary: inserted.rows[0]! };
@@ -595,6 +624,7 @@ export async function changeToken(
       `SELECT version, assistant, app.token_is_live(revoked_at, expires_at) AS "isLive",
               read_only AS "readOnly", ${LEVELS} AS levels, chat_level AS chat, ${RIGHTS} AS rights,
               excludes_personal AS "excludesPersonal", workspace_ids AS "workspaceIds", project_ids AS "placeIds",
+              ${AREAS} AS areas,
               json_build_object('requests', request_limit, 'changes', change_limit,
                                 'concurrent', concurrency_limit) AS limits
          FROM api_token t
@@ -642,7 +672,8 @@ export async function changeToken(
           SET label = COALESCE($3, t.label), read_only = $4, workspace_ids = $5::uuid[], project_ids = $6::uuid[],
               excludes_personal = $7, request_limit = $8, change_limit = $9, concurrency_limit = $10,
               (${ACCESS_NAMES}) = ROW ($11, $12, $13, $14, $15, $16, $17, $18),
-              expires_at = CASE WHEN $19 THEN $20::timestamptz ELSE t.expires_at END
+              expires_at = CASE WHEN $19 THEN $20::timestamptz ELSE t.expires_at END,
+              (${AREA_NAMES}) = ROW ($21::uuid[], $22::uuid[], $23::uuid[])
         WHERE t.id = $1 AND t.user_id = $2
        RETURNING ${SUMMARY_COLUMNS}`,
       [
@@ -659,6 +690,7 @@ export async function changeToken(
         ...accessValues(access),
         input.expiry !== undefined,
         ends?.toISOString() ?? null,
+        ...areaValues(after.areas),
       ],
     );
     return { status: "changed", summary: changed.rows[0]! };

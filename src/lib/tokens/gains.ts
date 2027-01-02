@@ -33,6 +33,14 @@ export type TokenGain =
   | { kind: "all"; personal: boolean }
   /** As a whole, with the personal areas in it or without. */
   | { kind: "workspace"; id: string; name: string; personal: boolean }
+  /** All places of an area in the workspace with this id and name, also later ones, personal as for a workspace. */
+  | {
+      kind: "area";
+      area: TokenArea;
+      id: string;
+      name: string;
+      personal: boolean;
+    }
   | {
       kind: "place";
       place: "project" | "teamspace" | "base" | "personal";
@@ -57,6 +65,8 @@ export function gainKey(gain: TokenGain): string {
       return gain.personal ? "all" : "all:team";
     case "workspace":
       return `workspace:${gain.id}${gain.personal ? "" : ":team"}`;
+    case "area":
+      return `area:${gain.area}:${gain.id}${gain.personal ? "" : ":team"}`;
     case "place":
       return `place:${gain.id}`;
     case "level":
@@ -106,10 +116,21 @@ export function gainsOf(
           gains.push({ kind: "workspace", id, name, personal });
           continue;
         }
+        for (const area of TOKEN_AREAS) {
+          if (
+            after.areas[area].includes(option.id) &&
+            !before.areas[area].includes(option.id)
+          ) {
+            const { id, name } = option;
+            gains.push({ kind: "area", area, id, name, personal });
+          }
+        }
         const add = (
           place: "project" | "teamspace" | "base" | "personal",
+          area: TokenArea,
           offered: { id: string; name: string; personal?: boolean }[],
         ) => {
+          if (before.areas[area].includes(option.id)) return;
           for (const { id, name, personal: isPersonal = false } of offered) {
             if (before.placeIds.includes(id) || !after.placeIds.includes(id)) {
               continue;
@@ -122,10 +143,10 @@ export function gainsOf(
             });
           }
         };
-        add("project", option.projects);
-        add("teamspace", option.teamspaces);
-        add("base", option.bases);
-        add("personal", option.personal);
+        add("project", "projects", option.projects);
+        add("teamspace", "knowledge", option.teamspaces);
+        add("base", "bases", option.bases);
+        add("personal", "knowledge", option.personal);
       }
     }
   }
