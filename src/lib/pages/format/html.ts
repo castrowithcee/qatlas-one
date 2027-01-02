@@ -77,6 +77,8 @@ export interface HtmlOptions {
   changes?: ReadonlyMap<unknown, string>;
   /** Shown by the interface and not handed out: a title becomes what src/app/_ui/tooltips.tsx shows. */
   inInterface?: boolean;
+  /** A mention names its account, for the card that the interface shows for it. Never handed out. */
+  hoverPeople?: boolean;
 }
 
 /** What a stored preview says about a foreign page. Pictures are addresses of this instance. */
@@ -686,9 +688,13 @@ function inline(values: unknown[], options: HtmlOptions): ElementContent[] {
     } else if (type === "weblink") {
       own = weblink(node, options);
     } else if (type === "mention") {
-      own = el("span", { dataKind: "mention" }, [
-        pointer("account", nodeAttr(node, "account"), options),
-      ]);
+      const account = nodeAttr(node, "account");
+      const hover = options.hoverPeople && account && `person:${account}`;
+      own = el(
+        "span",
+        { dataKind: "mention", ...(hover && { dataHover: hover }) },
+        [pointer("account", account, options)],
+      );
     } else if (!type || NODES.has(type)) {
       // No block can stand among text, so only its text is shown.
       result.push(text(textInside([node])));

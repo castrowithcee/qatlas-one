@@ -42,7 +42,7 @@ const AREAS = {
   places:
     /^(workspaces?|ort-loeschen|eigene-projekte|eigene-domain|umzug|uebergabe|place|projects?|projekte?|team-projects|persoenlicher-bereich|bereich-export|ausscheiden|new-section|oberflaeche-(ort-loeschen|eigene-projekte|persoenlicher-bereich|teamspaces)|wissen-(teamspaces|umzug)|bases-orte|export-persoenlich|uebersicht-workspace|verweise|former-name)(-|$)/,
   access:
-    /^(eigene-rollen|rollen|zugriffe?|mitglieder|members|permissions|konto|people|personen|seite-personen|uebergabe)(-|$)/,
+    /^(hover-cards|eigene-rollen|rollen|zugriffe?|mitglieder|members|permissions|konto|people|personen|seite-personen|uebergabe)(-|$)/,
   inspection: /(^|-)einsicht(-|$)/,
   public:
     /(^|-)(oeffentlich|gast|teilen|eigene-domain|bot-schutz|fremder-rahmen)(-|$)/,
@@ -53,7 +53,7 @@ const AREAS = {
     /^(seitenleiste|leiste|page-loading|visited-pages|new-section|instanz-wechsel|iphone|chat-phone|hinweise|hinweise-handy|meine-aufgaben|menue-tastatur|gesten|suche|workspace-overview|workspace-begin|einstellungen|konto|fehlerseite|oberflaeche-rahmen)$/,
   // One test of each kind of screen, for components that all of them use.
   components:
-    /^(aufgabe|aufgabe-beschreibung|aufgabe-darstellung|ansichten|tabelle|bases|bases-ansichten|bases-eintrag|apps-editor|seiten|seite-schreiben|page-fields|dateien|boards-bereich|chat|kalender|meine-aufgaben|mitglieder|regeln|einstellungen|seitenleiste|iphone|gesten|ziehen|menue-tastatur|block-\w+|date-field|field-error|focus-look|own-controls|people-menu|personen-auswahl|select-list|tooltips|quiet-text|hinweise-handy|fehlerseite|oberflaeche-.+)$/,
+    /^(hover-cards|aufgabe|aufgabe-beschreibung|aufgabe-darstellung|ansichten|tabelle|bases|bases-ansichten|bases-eintrag|apps-editor|seiten|seite-schreiben|page-fields|dateien|boards-bereich|chat|kalender|meine-aufgaben|mitglieder|regeln|einstellungen|seitenleiste|iphone|gesten|ziehen|menue-tastatur|block-\w+|date-field|field-error|focus-look|own-controls|people-menu|personen-auswahl|select-list|tooltips|quiet-text|hinweise-handy|fehlerseite|oberflaeche-.+)$/,
   live: /^(sync|strom-grenze|wissen-(gemeinsam|anwesenheit)|aufgaben-(gemeinsam|beschreibung-gemeinsam)|board-(gemeinsam|verbindung|gast-verbindung)|chat-stream|workspace-loeschen-live)(-|$)/,
   previews:
     /^(wissen-(links|linkvorschau)|link-einfuegen|chat-links|kalender-andere|uebersicht-version)$/,
@@ -121,6 +121,10 @@ const RULES: [RegExp, Area[] | "all"][] = [
   ],
 
   [/^src\/app\/_ui\/page-loading\//, ["frame", "components"]],
+  [
+    /^src\/(lib\/hover-cards\/|app\/hover-card\/|app\/_ui\/hover-|i18n\/messages\/\w+\/cards\.json$)/,
+    ["access", "tasks", "components"],
+  ],
 
   // A module belongs to its own area, whatever its files are called.
   [/^src\/lib\/pages\/collab\//, ["pages", "live"]],

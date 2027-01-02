@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { hasHoverCard } from "./hover-claim";
 import { placeBox } from "./place-box";
 
 /** How long a mouse rests before the first explanation shows. */
@@ -41,7 +42,7 @@ export function showTooltips(): () => void {
   function show(element: Element, byFocus: boolean) {
     hide();
     const text = element.getAttribute("data-tip");
-    if (!text || !element.isConnected) return;
+    if (!text || !element.isConnected || hasHoverCard(element)) return;
     if (!box) {
       box = document.createElement("div");
       box.className = "tip";

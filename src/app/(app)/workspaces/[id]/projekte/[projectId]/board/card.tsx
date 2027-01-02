@@ -47,6 +47,7 @@ export function TaskCard({
     <li
       data-drag-item={canDrag ? entry : undefined}
       data-drag-card={canDrag || undefined}
+      data-no-hover
       className="group/card border-line bg-bg rounded-box hover:border-control relative flex flex-col border text-sm"
     >
       <Link

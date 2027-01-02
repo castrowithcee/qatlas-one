@@ -244,6 +244,7 @@ const atomView =
           previews: previews?.card,
           pictures: titles.picture,
           inInterface: true,
+          hoverPeople: true,
         },
       );
       showLive();

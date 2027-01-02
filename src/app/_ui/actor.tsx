@@ -18,6 +18,21 @@ export function avatarColors(hue: number) {
 const hueOf = (key: string) =>
   [...key].reduce((hue, char) => (hue * 31 + char.codePointAt(0)!) % 360, 0);
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** What to spread on an element that names an actor, so that it gets a card, see hover-cards.tsx. */
+export function actorHover({ type, tokenName, account }: ShownActor) {
+  if (account?.workspaceAgent || type === "account") {
+    return account?.id ? { "data-hover": `person:${account.id}` } : {};
+  }
+  if (type !== "agent" || account === undefined) return {};
+  return {
+    "data-hover": "agent",
+    "data-hover-name": tokenName ?? "",
+    "data-hover-owner": account?.name,
+  };
+}
+
 /** Decorative, the name stands beside it: a circle with initials, an agent a rounded square. */
 export function Avatar({
   name,
@@ -33,6 +48,7 @@ export function Avatar({
     <span
       aria-hidden="true"
       data-kind={agent ? "agent" : "account"}
+      data-hover={!agent && UUID.test(id) ? `person:${id}` : undefined}
       className={`inline-flex size-[1.375rem] shrink-0 items-center justify-center text-[0.625rem] font-bold ${agent ? "bg-accent-soft text-accent rounded-[0.4375rem]" : "rounded-full"}`}
       style={agent ? undefined : avatarColors(hueOf(id))}
     >
@@ -60,7 +76,10 @@ export function Actor({
   suffix?: string;
 }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-2">
+    <span
+      className="inline-flex max-w-full items-center gap-2"
+      {...actorHover(actor)}
+    >
       <Avatar
         name={actor.guestName || (actor.account?.name ?? "?")}
         id={actor.account?.id}

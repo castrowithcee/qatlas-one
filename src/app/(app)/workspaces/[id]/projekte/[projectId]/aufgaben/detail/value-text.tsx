@@ -46,7 +46,10 @@ export function ChoiceText({
   }
   if (control.name === "assignee" || control.field?.type === "person") {
     return (
-      <span className="inline-flex max-w-full items-center gap-2 align-top">
+      <span
+        className="inline-flex max-w-full items-center gap-2 align-top"
+        data-hover={`person:${id}`}
+      >
         <Avatar name={name} id={id} />
         <span className="min-w-0 wrap-anywhere">{name}</span>
       </span>

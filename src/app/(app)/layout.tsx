@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { AppFrame } from "@/app/_ui/app-frame";
 import { devicePrefs } from "@/app/_ui/device-prefs";
+import { HoverCards } from "@/app/_ui/hover-cards";
 import { findPeopleAction } from "@/app/_ui/people-actions";
 import { PeopleProvider } from "@/app/_ui/people-search";
 import { PushSync } from "@/app/_ui/push-sync";
@@ -124,6 +125,7 @@ export default async function AppLayout({
               <OpenAsProvider initial={choices.openAs} save={saveOpenAsAction}>
                 <PeopleProvider accountId={user.id} find={findPeopleAction}>
                   {children}
+                  <HoverCards />
                 </PeopleProvider>
               </OpenAsProvider>
             </ShortIdCodes>

@@ -182,6 +182,7 @@ export function renderPage({
       appPages: (id: string) => find("app", id)?.pages,
       previews: (address: string) => cards.get(address),
       live,
+      hoverPeople: embedded && !publishedFor && closedFor === undefined,
       publicBases: publishedFor && publicBaseIn(publishedFor),
     };
     if (embedded) {

@@ -43,7 +43,10 @@ export function Empty() {
 
 export function PersonName({ id, name }: { id: string; name: string }) {
   return (
-    <span className="flex max-w-full items-center gap-2">
+    <span
+      className="flex max-w-full items-center gap-2"
+      data-hover={`person:${id}`}
+    >
       <Avatar name={name} id={id} />
       <span className="min-w-0 break-words">{name}</span>
     </span>
