@@ -28,6 +28,9 @@ vi.mock("@/lib/assistants", () => ({ changeConnection: vi.fn() }));
 // happy-dom knows no popovers.
 HTMLElement.prototype.showPopover = () => {};
 HTMLElement.prototype.hidePopover = () => {};
+// Without a size a long list draws all of its entries at once in a test, which React may take for an endless update.
+vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
 afterEach(cleanup);
 
 const project = (id: string, name: string, archived = false) => ({
