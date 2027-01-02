@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import {
   getListChoices,
   getNewProjectLists,
@@ -323,7 +331,17 @@ describe("the preview of another list", () => {
     admin(`WITH new AS (SELECT gen_random_uuid() AS id FROM generate_series(1, 5000)),
   placed AS (INSERT INTO app.task_project (task_id, project_id, workspace_id) SELECT id, '${project}', '${ws.own}' FROM new)
 INSERT INTO app.task (id, workspace_id, title, status_id)
-  SELECT id, '${ws.own}', 'Eine von vielen', '${entry("status", own.status, "Live")}' FROM new;`);
+  SELECT id, '${ws.own}', 'Eine von vielen', '${entry("status", own.status, "Live")}' FROM new;
+-- The worst the planner can believe: hardly any task in all these pages. Autovacuum would tell it the truth.
+ALTER TABLE app.task_project SET (autovacuum_enabled = false);
+ALTER TABLE app.task_number SET (autovacuum_enabled = false);
+SELECT pg_restore_relation_stats('schemaname', 'app', 'relname', name, 'relpages', 100000, 'reltuples', 1::real)
+  FROM unnest(ARRAY['task_project', 'task_number']) name;`);
+    onTestFinished(() => {
+      admin(`ALTER TABLE app.task_project RESET (autovacuum_enabled);
+ALTER TABLE app.task_number RESET (autovacuum_enabled);
+ANALYZE app.task_project, app.task_number;`);
+    });
     const start = performance.now();
     const answer = await previewProjectList(
       ...[actor("member"), project, "statuses" as const, first().status],
