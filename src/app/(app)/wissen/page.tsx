@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth/page";
@@ -7,12 +6,14 @@ import { workspaceTeamspacesPath } from "@/lib/auth/routes";
 import { listOwnWorkspaces } from "@/lib/workspaces";
 import { AppPage } from "@/app/_ui/app-page";
 import { Sign } from "@/app/_ui/symbol";
+import { currentReader } from "../own-workspaces";
 
 export const metadata: Metadata = { title: "Wissen – Qatlas One" };
 
 export default async function KnowledgePage() {
   await requireSession();
-  const workspaces = await listOwnWorkspaces(await headers());
+  const actor = await currentReader();
+  const workspaces = actor ? await listOwnWorkspaces(actor) : [];
   if (workspaces.length === 1) {
     redirect(workspaceTeamspacesPath(workspaces[0]!.id));
   }

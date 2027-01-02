@@ -30,7 +30,7 @@ export default async function PersonalOverviewPage({
   params: Promise<{ id: string; personalId: string }>;
 }) {
   const { id, personalId } = await params;
-  const { actor, personal } = await requirePersonal(id, personalId);
+  const { reader: actor, personal } = await requirePersonal(id, personalId);
   const owner = personal.owner?.name ?? "Gelöschtes Konto";
   const [files, found, projects, bases, rules] = await Promise.all([
     listFilesPage(

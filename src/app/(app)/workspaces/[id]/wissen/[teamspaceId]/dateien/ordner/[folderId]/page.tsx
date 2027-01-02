@@ -13,7 +13,7 @@ export default async function FolderInTeamspacePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, teamspaceId, folderId } = await params;
-  const { actor, teamspace } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor, teamspace } = await requireTeamspace(id, teamspaceId);
   return (
     <FolderPage
       actor={actor}

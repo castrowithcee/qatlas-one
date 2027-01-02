@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { BoardsArea } from "@/app/_ui/boards/area/boards-area";
 import { toSearchParams } from "@/app/_ui/display-options";
 import { requireSession } from "@/lib/auth/page";
-import { currentActor } from "../../../own-workspaces";
+import { currentReader } from "../../../own-workspaces";
 
 export const metadata: Metadata = { title: "Boards – Qatlas One" };
 
@@ -16,7 +16,7 @@ export default async function BoardsInWorkspacePage({
 }) {
   const { id } = await params;
   await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   if (!actor) notFound();
   return (
     <BoardsArea

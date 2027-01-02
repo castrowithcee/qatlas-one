@@ -8,6 +8,13 @@ import { editedTask } from "./edited-task";
 export async function DescriptionSection(context: TaskContext) {
   const { actor, task, canEdit, controls } = context;
   const control = controls.find(({ name }) => name === "description");
+  const [titles, previews] =
+    task.description === ""
+      ? []
+      : await Promise.all([
+          readTextTargetTitles(actor, task.id, [task.description]),
+          readTextLinkPreviews(actor, task.id, [task.description]),
+        ]);
   const description = (
     <Description
       accountId={actor.accountId}
@@ -19,14 +26,7 @@ export async function DescriptionSection(context: TaskContext) {
       }
     >
       {task.description !== "" && (
-        <SafeMarkdown
-          titles={await readTextTargetTitles(actor, task.id, [
-            task.description,
-          ])}
-          previews={await readTextLinkPreviews(actor, task.id, [
-            task.description,
-          ])}
-        >
+        <SafeMarkdown titles={titles} previews={previews}>
           {task.description}
         </SafeMarkdown>
       )}

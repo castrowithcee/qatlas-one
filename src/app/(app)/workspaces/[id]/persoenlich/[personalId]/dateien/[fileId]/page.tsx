@@ -10,7 +10,7 @@ export default async function FileInPersonalPage({
   params: Promise<{ id: string; personalId: string; fileId: string }>;
 }) {
   const { id, personalId, fileId } = await params;
-  const { actor, personal } = await requirePersonal(id, personalId);
+  const { reader: actor, personal } = await requirePersonal(id, personalId);
   return (
     <FilePage
       actor={actor}

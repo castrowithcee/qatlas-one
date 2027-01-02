@@ -15,7 +15,7 @@ export default async function TeamspaceAccessPage({
   searchParams: SearchParams;
 }) {
   const { id, teamspaceId } = await params;
-  const { actor, teamspace } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor, teamspace } = await requireTeamspace(id, teamspaceId);
   return (
     <PlaceAccess
       searchParams={searchParams}

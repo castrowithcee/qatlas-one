@@ -41,7 +41,10 @@ export async function loadSavedViews(
   offered: ViewSource,
   query: URLSearchParams,
 ) {
-  const views = await allViews(actor, projectId);
+  const [views, canShare] = await Promise.all([
+    allViews(actor, projectId),
+    hasProjectPermission(actor, projectId, "project.edit"),
+  ]);
   const source = await withPeopleOf(actor, offered, [
     query,
     ...views.map(({ options }) => options.filters),
@@ -77,6 +80,6 @@ export async function loadSavedViews(
     },
     unavailable: asked.view !== undefined && !open,
     ignored: ignoredNotes(unknownFilters(query, source), filterGroups(source)),
-    canShare: await hasProjectPermission(actor, projectId, "project.edit"),
+    canShare,
   };
 }

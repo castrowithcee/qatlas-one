@@ -23,7 +23,7 @@ export default async function TeamspaceSettingsPage({
   params: Promise<{ id: string; teamspaceId: string }>;
 }) {
   const { id, teamspaceId } = await params;
-  const { actor, teamspace } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor, teamspace } = await requireTeamspace(id, teamspaceId);
   const { name, description, version, archived } = teamspace;
   if (
     !(await hasPlacePermission(

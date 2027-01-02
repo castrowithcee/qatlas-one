@@ -54,7 +54,7 @@ export default async function BaseImportJobPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, baseId, importId } = await params;
-  const { actor, base, canManage } = await requireBase(id, baseId);
+  const { reader: actor, base, canManage } = await requireBase(id, baseId);
   const [canEdit, job] = await Promise.all([
     hasPlacePermission("base", actor, baseId, "project.edit"),
     getBaseImport(actor, importId),

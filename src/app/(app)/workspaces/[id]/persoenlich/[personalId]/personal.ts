@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { getSessionActor } from "@/lib/auth/access";
 import { requireSession } from "@/lib/auth/page";
+import { pageReader } from "@/lib/auth/page-reader";
 import { getPersonal } from "@/lib/personal";
 
 /** Shared by the layout and the page of one request, so that nothing is read twice. */
@@ -11,12 +12,13 @@ const readPersonal = cache(getPersonal);
 
 /**
  * 404 without an invitation, for a made-up id and when the area belongs to another workspace than
- * the address says: all of them alike.
+ * the address says: all of them alike. What a page reads, it reads as `reader`, see pageReader.
  */
 export async function requirePersonal(workspaceId: string, personalId: string) {
   const session = await requireSession();
   const actor = await sessionActor();
-  const personal = actor && (await readPersonal(actor, personalId));
-  if (!actor || !personal || personal.workspaceId !== workspaceId) notFound();
-  return { session, actor, personal };
+  const reader = actor && pageReader(actor);
+  const personal = reader && (await readPersonal(reader, personalId));
+  if (!reader || !personal || personal.workspaceId !== workspaceId) notFound();
+  return { session, reader, personal };
 }

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AppPage } from "@/app/_ui/app-page";
 import { requireSession } from "@/lib/auth/page";
 import { myTasksPath } from "@/lib/auth/routes";
-import { sessionActor } from "../projekte/[projectId]/project";
+import { currentReader } from "../../../own-workspaces";
 import { loadMyTasks, projectLabel } from "./data";
 import { LiveTasks } from "./live-tasks";
 import { NewMyTask } from "./new-my-task";
@@ -19,7 +19,7 @@ export default async function MyTasksLayout({
 }) {
   const { id: workspaceId } = await params;
   await requireSession();
-  const actor = await sessionActor();
+  const actor = await currentReader();
   const loaded = actor && (await loadMyTasks(actor, workspaceId));
   if (!loaded) notFound();
   const editable = loaded.projects.flatMap((project) =>

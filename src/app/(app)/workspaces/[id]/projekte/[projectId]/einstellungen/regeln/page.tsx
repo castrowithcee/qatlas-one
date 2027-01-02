@@ -12,7 +12,11 @@ export default async function ProjectRulesPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { session, actor, project } = await requireProject(id, projectId);
+  const {
+    session,
+    reader: actor,
+    project,
+  } = await requireProject(id, projectId);
   const data = await loadRules(actor, id, project.id);
   if (data === "not_found") notFound();
   return (

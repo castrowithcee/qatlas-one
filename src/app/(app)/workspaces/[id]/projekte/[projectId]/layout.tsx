@@ -25,7 +25,7 @@ export default async function ProjectLayout({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { reader: actor, project } = await requireProject(id, projectId);
   // For the main action; an archived project has none.
   const [loaded, pages, chat] = await Promise.all([
     loadViewSource(actor, id, projectId),

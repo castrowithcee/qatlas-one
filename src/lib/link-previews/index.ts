@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Readable } from "node:stream";
 import type { PoolClient } from "pg";
 import type { Actor } from "@/lib/auth/actor";
-import { runAtEnd, withActingAccount } from "@/lib/db";
+import { outsideReads, runAtEnd, withActingAccount } from "@/lib/db";
 import { readAuthEnv } from "@/lib/auth/config";
 import {
   getInstanceSetting,
@@ -250,7 +250,7 @@ export const MAX_PREVIEW_ADDRESSES = 500;
 
 /**
  * The stored previews of those addresses, with the right of the acting account and without ever
- * leading to a fetch. An address without one is left out.
+ * leading to a fetch. An address without one is left out. Notes that they are used, unless the transaction only reads.
  */
 export async function selectPreviewCards(
   client: PoolClient,
@@ -316,7 +316,7 @@ export function readPreviewCards(
   scope: PreviewScope,
   addresses: string[],
 ): Promise<LinkPreviewCard[]> {
-  return withActingAccount(actor, async (client) => {
+  return withActingAccount(outsideReads(actor), async (client) => {
     const workspaceId = await workspaceOf(client, scope);
     return workspaceId
       ? selectPreviewCards(client, workspaceId, addresses)

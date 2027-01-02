@@ -20,8 +20,9 @@ export type ResponsibleGroup = { id: string; name: string };
 
 /** SQL of the responsible group of a place as JSON, null for none. The argument is an SQL expression. */
 export const responsibleGroupSql = (place: string) =>
+  // In this order, so that a place without groups does not ask which ones the actor sees.
   `(SELECT json_build_object('id', g.id, 'name', g.name)
-      FROM place_group pg JOIN account_group g ON g.id = pg.group_id
+      FROM place_group pg CROSS JOIN LATERAL (SELECT x.* FROM account_group x WHERE x.id = pg.group_id OFFSET 0) g
      WHERE pg.place_id = ${place} AND pg.responsible)`;
 
 /** SQL condition of a list: no group asked for with null, or the one responsible for the place. */

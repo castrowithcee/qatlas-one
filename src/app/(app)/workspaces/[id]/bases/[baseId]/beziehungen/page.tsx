@@ -36,7 +36,11 @@ export default async function BaseRelationsPage({
   params: Promise<{ id: string; baseId: string }>;
 }) {
   const { id, baseId } = await params;
-  const { actor, canManage, takesChanges } = await requireBase(id, baseId);
+  const {
+    reader: actor,
+    canManage,
+    takesChanges,
+  } = await requireBase(id, baseId);
   const diagram = await getBaseDiagram(actor, baseId);
   if (!diagram) notFound();
   if (!diagram.tables.length) {

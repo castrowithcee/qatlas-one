@@ -10,7 +10,7 @@ export default async function PageInTeamspacePage({
   params: Promise<{ id: string; teamspaceId: string; pageId: string }>;
 }) {
   const { id, teamspaceId, pageId } = await params;
-  const { actor, teamspace } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor, teamspace } = await requireTeamspace(id, teamspaceId);
   return (
     <PlacePage
       actor={actor}

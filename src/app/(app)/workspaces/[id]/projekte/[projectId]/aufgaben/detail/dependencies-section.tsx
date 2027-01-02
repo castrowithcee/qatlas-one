@@ -1,7 +1,8 @@
 import { taskPath } from "@/lib/auth/routes";
-import { getTaskLinks, type DependentTask } from "@/lib/tasks";
+import type { DependentTask } from "@/lib/tasks";
 import type { TaskContext } from "./context";
 import { DependencyList, type Dependency } from "./dependency-list";
+import { readTaskLinks } from "./task-links";
 
 export async function DependenciesSection({
   actor,
@@ -19,11 +20,7 @@ export async function DependenciesSection({
   ) {
     return null;
   }
-  const links = await getTaskLinks(
-    actor,
-    projectId,
-    [...blockedBy, ...blocks].map(({ id }) => id),
-  );
+  const links = await readTaskLinks(actor, projectId, task);
   const entries = (
     tasks: DependentTask[],
     removable: (editable: boolean) => boolean,

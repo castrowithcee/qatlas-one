@@ -21,7 +21,7 @@ export default async function BaseSettingsPage({
   params: Promise<{ id: string; baseId: string }>;
 }) {
   const { id, baseId } = await params;
-  const { actor, base, canManage } = await requireBase(id, baseId);
+  const { reader: actor, base, canManage } = await requireBase(id, baseId);
   const { name, description, timeZone, version, archived } = base;
   if (!canManage) {
     return (

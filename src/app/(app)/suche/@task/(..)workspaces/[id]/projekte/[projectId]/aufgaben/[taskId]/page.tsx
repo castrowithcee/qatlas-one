@@ -9,10 +9,8 @@ import { moreHitsAction } from "@/app/(app)/suche/actions";
 import { LostTask } from "@/app/(app)/workspaces/[id]/aufgaben/live-tasks";
 import { OpenTask } from "@/app/(app)/workspaces/[id]/projekte/[projectId]/aufgaben/detail/open-task";
 import { isTaskId } from "@/app/(app)/workspaces/[id]/projekte/[projectId]/aufgaben/detail/task-id";
-import {
-  readProject,
-  sessionActor,
-} from "@/app/(app)/workspaces/[id]/projekte/[projectId]/project";
+import { readProjectHead } from "@/app/(app)/workspaces/[id]/projekte/[projectId]/project";
+import { currentReader } from "@/app/(app)/own-workspaces";
 import { requireSession } from "@/lib/auth/page";
 
 export const metadata: Metadata = { title: "Aufgabe – Qatlas One" };
@@ -38,8 +36,8 @@ export default async function FoundTaskInPane({
   // Such as aufgaben/neu: LiveTasks loads it as a whole page.
   if (!isTaskId(taskId)) return null;
   await requireSession();
-  const actor = await sessionActor();
-  const project = actor && (await readProject(actor, projectId));
+  const actor = await currentReader();
+  const project = actor && (await readProjectHead(actor, projectId));
   // Not 404, which would take the whole page away.
   if (project?.workspaceId !== id) return <LostTask projectId={projectId} />;
   const { kommentar } = await searchParams;

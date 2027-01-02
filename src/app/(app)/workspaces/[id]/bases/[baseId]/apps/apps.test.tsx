@@ -26,7 +26,7 @@ vi.mock("@/lib/apps", () => ({
 const rights = vi.hoisted(() => ({ canManage: false, archived: false }));
 vi.mock("../base", () => ({
   requireBase: async () => ({
-    actor: { accountId: "a" },
+    reader: { accountId: "a" },
     base: { archived: rights.archived },
     canManage: rights.canManage,
   }),

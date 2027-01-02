@@ -17,7 +17,7 @@ import {
 } from "@/lib/auth/routes";
 import { getWorkspaceBases, listOwnBases } from "@/lib/bases";
 import { personalOwner } from "@/app/_ui/personal-text";
-import { currentActor, ownWorkspaces } from "../../../own-workspaces";
+import { currentReader, ownWorkspaces } from "../../../own-workspaces";
 import { BaseList, type ListedBase } from "./base-list";
 import { LiveBases } from "./live-bases";
 
@@ -40,7 +40,7 @@ export default async function BasesPage({
   await requireSession();
   const { ansicht, gruppe } = await searchParams;
   const archived = ansicht === "archiv";
-  const actor = await currentActor();
+  const actor = await currentReader();
   // Without membership in the workspace the page does not exist for this account.
   const [data, inAreas, workspaces] = await Promise.all([
     actor && getWorkspaceBases(actor, id, { archived, counts: true }),

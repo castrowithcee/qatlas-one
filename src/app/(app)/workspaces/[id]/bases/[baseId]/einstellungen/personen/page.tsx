@@ -15,7 +15,7 @@ export default async function BaseAccessPage({
   searchParams: SearchParams;
 }) {
   const { id, baseId } = await params;
-  const { actor, base } = await requireBase(id, baseId);
+  const { reader: actor, base } = await requireBase(id, baseId);
   return (
     <PlaceAccess
       searchParams={searchParams}

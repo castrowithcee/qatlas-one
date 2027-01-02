@@ -8,6 +8,8 @@ export type SharedTransaction = {
   client: PoolClient;
   open: boolean;
   atEnd: (() => Promise<void>)[];
+  /** What askOnce has asked, only for the reads of one page. */
+  answers?: Map<string, Promise<unknown>>;
 };
 export const sharedTransaction = new AsyncLocalStorage<
   SharedTransaction | undefined

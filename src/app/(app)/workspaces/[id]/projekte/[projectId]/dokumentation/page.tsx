@@ -12,7 +12,7 @@ export default async function ProjectDocumentationPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { reader: actor, project } = await requireProject(id, projectId);
   return (
     <>
       <PlacePages

@@ -10,7 +10,7 @@ export default async function BoardInProjectPage({
   params: Promise<{ id: string; projectId: string; boardId: string }>;
 }) {
   const { id, projectId, boardId } = await params;
-  const { actor } = await requireProject(id, projectId);
+  const { reader: actor } = await requireProject(id, projectId);
   return (
     <BoardPage
       actor={actor}

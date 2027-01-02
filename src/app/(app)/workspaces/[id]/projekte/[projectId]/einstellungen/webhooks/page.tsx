@@ -16,7 +16,11 @@ export default async function ProjectWebhooksPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { session, actor, project } = await requireProject(id, projectId);
+  const {
+    session,
+    reader: actor,
+    project,
+  } = await requireProject(id, projectId);
   // Refused without project.manage, like the other settings pages.
   const result = await listWebhooks(actor, project.id);
   if (result.status !== "ok") notFound();

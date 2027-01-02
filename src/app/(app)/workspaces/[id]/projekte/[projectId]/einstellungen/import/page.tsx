@@ -17,7 +17,7 @@ export default async function ImportPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor } = await requireProject(id, projectId);
+  const { reader: actor } = await requireProject(id, projectId);
   const result = await listImportsPage(actor, projectId, {
     limit: 50,
     after: null,

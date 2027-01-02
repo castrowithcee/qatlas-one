@@ -13,7 +13,7 @@ export default async function BoardHistoryInProjectPage({
   searchParams: Promise<Query>;
 }) {
   const { id, projectId, boardId } = await params;
-  const { actor } = await requireProject(id, projectId);
+  const { reader: actor } = await requireProject(id, projectId);
   return (
     <BoardHistory
       actor={actor}

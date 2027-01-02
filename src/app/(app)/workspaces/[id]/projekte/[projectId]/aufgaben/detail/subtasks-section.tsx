@@ -1,8 +1,8 @@
 import { taskPath } from "@/lib/auth/routes";
-import { getTaskLinks } from "@/lib/tasks";
 import { checkedStatusOf } from "../task-lists";
 import type { TaskContext } from "./context";
 import { SubtaskList } from "./subtask-list";
+import { readTaskLinks } from "./task-links";
 
 export async function SubtasksSection({
   actor,
@@ -14,11 +14,7 @@ export async function SubtasksSection({
 }: TaskContext) {
   const { subtasks, hiddenSubtasks } = task;
   if (!canEdit && subtasks.length + hiddenSubtasks === 0) return null;
-  const links = await getTaskLinks(
-    actor,
-    projectId,
-    subtasks.map(({ id }) => id),
-  );
+  const links = await readTaskLinks(actor, projectId, task);
   return (
     <SubtaskList
       target={{ workspaceId, projectId, taskId: task.id }}

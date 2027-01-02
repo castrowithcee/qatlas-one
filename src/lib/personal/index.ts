@@ -36,20 +36,20 @@ export type Personal = {
 const COLUMNS = `pe.id, pe.workspace_id AS "workspaceId", app.personal_name(pe.id) AS name,
        (pe.owner_id = app.acting_account()) IS TRUE AS own,
        (SELECT json_build_object('id', u.id, 'name', u.name) FROM auth_user u WHERE u.id = pe.owner_id) AS owner,
-       (SELECT s.name FROM (${strongestRoleSql("pe.id", "app.acting_account()")}) s) AS "roleName",
-       pe.id IN (SELECT app.places_with_permission('project.edit')) AS "canEdit",
+       s.name AS "roleName", m.edits AS "canEdit",
        pe.id IN (SELECT app.places_with_permission('project.manage')) AS "canManage",
-       pe.id NOT IN (SELECT app.places_with_permission('project.edit'))
-         AND app.role_has_permission(
-               (SELECT s.id FROM (${strongestRoleSql("pe.id", "app.acting_account()")}) s),
-               'project.edit') AS "ownerLost"`;
+       NOT m.edits AND app.role_has_permission(s.id, 'project.edit') AS "ownerLost"`;
+/** The areas pe with what COLUMNS takes from them. */
+const AREAS = `personal pe
+  LEFT JOIN LATERAL (${strongestRoleSql("pe.id", "app.acting_account()")}) s ON true
+  CROSS JOIN LATERAL (SELECT pe.id IN (SELECT app.places_with_permission('project.edit')) AS edits OFFSET 0) m`;
 
 async function selectPersonal(
   client: PoolClient,
   id: string,
 ): Promise<Personal | null> {
   const { rows } = await client.query<Personal>(
-    `SELECT ${COLUMNS} FROM personal pe WHERE pe.id = $1`,
+    `SELECT ${COLUMNS} FROM ${AREAS} WHERE pe.id = $1`,
     [id],
   );
   return rows[0] ?? null;
@@ -93,7 +93,7 @@ export function listPersonal(
   return withActingAccount(actor, async (client) => {
     if (!(await isMember(client, workspaceId))) return null;
     const { rows } = await client.query<Personal>(
-      `SELECT ${COLUMNS} FROM personal pe WHERE pe.workspace_id = $1
+      `SELECT ${COLUMNS} FROM ${AREAS} WHERE pe.workspace_id = $1
         ORDER BY (pe.owner_id = app.acting_account()) IS TRUE DESC, lower(app.personal_name(pe.id)), pe.id`,
       [workspaceId],
     );

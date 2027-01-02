@@ -71,11 +71,11 @@ type Scope = {
   folderId: string | null;
 };
 
-/** The places are few, so that the rights in each are asked once and not per entry. */
+/** The rights in each place are asked once and not per entry. */
 const PLACES = `places AS MATERIALIZED (
   SELECT pl.id AS place, pl.project_id, pl.teamspace_id, pl.personal_id, pl.base_id,
          COALESCE(pr.name, ts.name, b.name, app.personal_name(pl.id)) AS place_name,
-         app.has_place_permission(pl.id, 'project.history') AS history
+         pl.id IN (SELECT app.places_with_permission('project.history')) AS history
     FROM place pl
     LEFT JOIN project pr ON pr.id = pl.id
     LEFT JOIN teamspace ts ON ts.id = pl.id

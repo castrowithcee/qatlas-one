@@ -10,7 +10,7 @@ export default async function PageInProjectPage({
   params: Promise<{ id: string; projectId: string; pageId: string }>;
 }) {
   const { id, projectId, pageId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { reader: actor, project } = await requireProject(id, projectId);
   return (
     <PlacePage
       actor={actor}

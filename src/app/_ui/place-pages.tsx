@@ -40,6 +40,7 @@ import { LiveAppsInHtml } from "./apps/embed/live-apps";
 import { LiveBasesInHtml } from "./bases/live-bases";
 import { FollowBoards } from "./boards/follow-boards";
 import { LinkSection } from "./link-section";
+import { preloadLinked } from "./linked-data";
 import { LockMark, LockNotice, LockScope, RestrictionNotice } from "./lock";
 import type { LockPeople } from "./lock-people";
 import { boardsIn, PageBodyView } from "./page-content";
@@ -298,10 +299,14 @@ export async function PlacePage({
   place,
   pageId,
 }: Where & { pageId: string }) {
-  const [page, creation] = await Promise.all([
+  const reading = Promise.all([
     getPageView(actor, place, pageId, DEFAULT_TIME_ZONE),
     pageCreation(actor, place.kind, place.id),
+    getPageBody(actor, pageId),
+    getPageProtection(actor, pageId),
   ]);
+  preloadLinked(actor, "page", pageId);
+  const [page, creation, body, state] = await reading;
   if (!creation) notFound();
   if (!page) {
     const trashed = await getTrashedPage(actor, place, pageId);
@@ -338,9 +343,7 @@ export async function PlacePage({
   const setLock = canEdit ? setPageLockAction.bind(null, page.id) : undefined;
   const isIn = canEdit && page.mayChange;
   const writesTitle = isIn && page.protection !== "locked";
-  const [body, state, steps, jar, canCreateBase, custom] = await Promise.all([
-    getPageBody(actor, page.id),
-    getPageProtection(actor, page.id),
+  const [steps, jar, canCreateBase, custom] = await Promise.all([
     canEdit
       ? getPageSteps(actor, place, page.id, ancestors.at(-1)?.id ?? null)
       : null,

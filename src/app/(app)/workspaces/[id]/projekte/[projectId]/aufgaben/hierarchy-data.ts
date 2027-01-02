@@ -1,6 +1,7 @@
 import type { Actor } from "@/lib/auth/actor";
 import { getTaskLinks, listSubtasksBelow } from "@/lib/tasks";
 import type { ListTask } from "./list-data";
+import type { ViewOptions } from "./view-options";
 
 // What list, board and calendar need of the hierarchy, read once for all shown tasks.
 
@@ -30,7 +31,7 @@ export async function withSubtasksBelow<G extends Group>(
   return withEach(groups, () => ({ below }));
 }
 
-export async function withParentLinks<G extends Group>(
+async function withParentLinks<G extends Group>(
   actor: Actor,
   projectId: string,
   groups: G[],
@@ -46,3 +47,16 @@ export async function withParentLinks<G extends Group>(
     parentProjectId: links.find(({ id }) => id === parent?.id)?.projectId,
   }));
 }
+
+/** The tasks with what their presentation shows of it. */
+export const withHierarchy = <G extends Group>(
+  actor: Actor,
+  projectId: string,
+  { presentation }: Pick<ViewOptions, "presentation">,
+  groups: G[],
+): G[] | Promise<G[]> =>
+  presentation === "list"
+    ? withSubtasksBelow(actor, projectId, groups)
+    : presentation === "board"
+      ? withParentLinks(actor, projectId, groups)
+      : groups;

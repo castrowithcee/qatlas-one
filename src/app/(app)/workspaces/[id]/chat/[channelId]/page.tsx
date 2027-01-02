@@ -4,7 +4,7 @@ import { ChannelView } from "@/app/_ui/chat/channel-view";
 import { requireSession } from "@/lib/auth/page";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/auth/routes";
 import { getChatChannel } from "@/lib/chat";
-import { currentActor } from "../../../../own-workspaces";
+import { currentReader } from "../../../../own-workspaces";
 
 export const metadata: Metadata = { title: "Chat – Qatlas One" };
 
@@ -17,7 +17,7 @@ export default async function ChatChannelPage({
 }) {
   const { id, channelId } = await params;
   const { user } = await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   const channel = actor && (await getChatChannel(actor, id, channelId));
   if (!channel) notFound();
   const { [CHAT_MESSAGE_PARAM]: message, [CHAT_THREAD_PARAM]: thread } =

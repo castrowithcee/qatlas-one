@@ -37,7 +37,7 @@ export default async function PersonalAccessPage({
   searchParams: SearchParams;
 }) {
   const { id, personalId } = await params;
-  const { actor } = await requirePersonal(id, personalId);
+  const { reader: actor } = await requirePersonal(id, personalId);
   const asked = await readPeopleList(searchParams);
   const people = await readPeople(actor, personalId, asked);
   if (!people) notFound();

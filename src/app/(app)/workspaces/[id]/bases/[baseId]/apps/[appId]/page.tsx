@@ -10,7 +10,7 @@ export default async function BaseAppEntryPage({
   params: Promise<{ id: string; baseId: string; appId: string }>;
 }) {
   const { id, baseId, appId } = await params;
-  const { actor } = await requireBase(id, baseId);
+  const { reader: actor } = await requireBase(id, baseId);
   const app = await getBaseApp(actor, baseId, appId);
   if (!app) notFound();
   redirect(

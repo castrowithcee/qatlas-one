@@ -1,5 +1,5 @@
 import type { Actor } from "@/lib/auth/actor";
-import { withActingAccount } from "@/lib/db";
+import { outsideReads, withActingAccount } from "@/lib/db";
 import type { PagePlace } from "@/lib/pages/read";
 import { clientHasPlacePermission } from "@/lib/permissions";
 
@@ -8,7 +8,8 @@ export function getPageImportRights(
   actor: Actor,
   place: PagePlace,
 ): Promise<{ canOverwrite: boolean; isArchived: boolean } | null> {
-  return withActingAccount(actor, async (client) => {
+  // place_is_open waits for a change of the place that is under way.
+  return withActingAccount(outsideReads(actor), async (client) => {
     const may = (permission: "project.edit" | "project.manage") =>
       clientHasPlacePermission(client, place.kind, place.id, permission);
     if (!(await may("project.edit"))) return null;

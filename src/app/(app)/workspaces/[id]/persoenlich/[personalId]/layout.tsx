@@ -16,7 +16,7 @@ export default async function PersonalLayout({
   params: Promise<{ id: string; personalId: string }>;
 }) {
   const { id, personalId } = await params;
-  const { actor, personal } = await requirePersonal(id, personalId);
+  const { reader: actor, personal } = await requirePersonal(id, personalId);
   const projects = personal.own ? await ownProjects(id) : null;
   const place = { kind: "personal" as const, id: personalId };
   return (

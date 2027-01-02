@@ -13,7 +13,7 @@ export default async function BoardHistoryInPersonalAreaPage({
   searchParams: Promise<Query>;
 }) {
   const { id, personalId, boardId } = await params;
-  const { actor } = await requirePersonal(id, personalId);
+  const { reader: actor } = await requirePersonal(id, personalId);
   return (
     <BoardHistory
       actor={actor}

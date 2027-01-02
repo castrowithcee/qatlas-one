@@ -19,7 +19,7 @@ export default async function HandoverPage({
   params: Promise<{ id: string; personalId: string }>;
 }) {
   const { id, personalId } = await params;
-  const { actor, personal } = await requirePersonal(id, personalId);
+  const { reader: actor, personal } = await requirePersonal(id, personalId);
   if (!personal.own) notFound();
   const projects = await ownProjects(id);
   const bases = await ownBases(id);

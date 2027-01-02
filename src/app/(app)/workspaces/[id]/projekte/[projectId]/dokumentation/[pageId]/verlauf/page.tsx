@@ -13,7 +13,7 @@ export default async function PageHistoryInProjectPage({
   searchParams: Promise<Query>;
 }) {
   const { id, projectId, pageId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { reader: actor, project } = await requireProject(id, projectId);
   return (
     <PlacePageHistory
       actor={actor}

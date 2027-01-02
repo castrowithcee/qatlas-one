@@ -12,7 +12,7 @@ export default async function TeamspaceChatPage({
   params: Promise<{ id: string; teamspaceId: string }>;
 }) {
   const { id, teamspaceId } = await params;
-  const { session, actor } = await requireTeamspace(id, teamspaceId);
+  const { session, reader: actor } = await requireTeamspace(id, teamspaceId);
   const chat = await getPlaceChat(actor, {
     kind: "teamspace",
     id: teamspaceId,

@@ -22,7 +22,7 @@ export default async function BaseEntryHistoryPage({
   }>;
 }) {
   const { id, baseId, tableId, entryId } = await params;
-  const { actor, tables } = await requireBaseTables(id, baseId);
+  const { reader: actor, tables } = await requireBaseTables(id, baseId);
   const table = tables.find((one) => one.id === tableId);
   if (!table) notFound();
   const entry = { baseId, tableId, entryId };

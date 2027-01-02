@@ -7,11 +7,12 @@ import {
   taskPath,
   teamspacePath,
 } from "@/lib/auth/routes";
-import { getLinkOverview, type LinkEntry } from "@/lib/links";
+import type { LinkEntry } from "@/lib/links";
 import type { LinkKind } from "@/lib/links/address";
 import { FollowBoards } from "./boards/follow-boards";
 import { LinkList, type LinkItem } from "./link-list";
 import { showsBoards } from "./link-targets";
+import { linkOverview } from "./linked-data";
 import { placeLabel } from "./place-names";
 import { statusMark } from "./status";
 
@@ -73,7 +74,7 @@ export async function LinkSection({
   /** Nothing until there is a link or the menu asks for one, see LinkList. */
   quiet?: boolean;
 }) {
-  const overview = await getLinkOverview(actor, kind, id, only);
+  const overview = await linkOverview(actor, kind, id, only);
   if (!overview) return null;
   const { entries, hidden, more, editable, statuses } = overview;
   const add = editable ? addKinds : [];

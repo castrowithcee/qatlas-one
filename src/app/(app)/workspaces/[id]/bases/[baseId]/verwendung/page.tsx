@@ -19,7 +19,7 @@ export default async function BaseUsagePage({
   params: Promise<{ id: string; baseId: string }>;
 }) {
   const { id, baseId } = await params;
-  const { actor } = await requireBase(id, baseId);
+  const { reader: actor } = await requireBase(id, baseId);
   const usage = await getPagesShowingBase(actor, baseId);
   if (!usage) notFound();
   const { entries, hidden, more } = usage;

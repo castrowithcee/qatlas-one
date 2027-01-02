@@ -9,7 +9,7 @@ export default async function NewPageInTeamspacePage({
   searchParams: Promise<{ unter?: string | string[] }>;
 }) {
   const { id, teamspaceId } = await params;
-  const { actor, teamspace } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor, teamspace } = await requireTeamspace(id, teamspaceId);
   return leaveNewPageAddress({
     actor,
     workspaceId: id,

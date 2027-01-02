@@ -35,8 +35,13 @@ export default async function BaseTablePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, baseId, tableId } = await params;
-  const { actor, base, tables, canManage, takesChanges } =
-    await requireBaseTables(id, baseId);
+  const {
+    reader: actor,
+    base,
+    tables,
+    canManage,
+    takesChanges,
+  } = await requireBaseTables(id, baseId);
   const table = tables.find((entry) => entry.id === tableId);
   if (!table) notFound();
   const path = baseTablePath(id, baseId, tableId);

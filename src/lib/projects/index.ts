@@ -284,6 +284,42 @@ export function getProject(
   return withActingAccount(actor, (client) => selectProject(client, projectId));
 }
 
+/** What every page of a project asks of it. */
+export type ProjectHead = Pick<
+  Project,
+  | "id"
+  | "workspaceId"
+  | "name"
+  | "code"
+  | "hidesShortIds"
+  | "personalAreaId"
+  | "archived"
+  | "version"
+  | "sharing"
+  | "color"
+>;
+
+/** The same project as getProject, without what takes time: its fields, groups and progress. */
+export function getProjectHead(
+  actor: Actor,
+  projectId: string,
+): Promise<ProjectHead | null> {
+  if (!UUID.test(projectId)) return Promise.resolve(null);
+  return withActingAccount(actor, async (client) => {
+    const { rows } = await client.query<ProjectHead>(
+      `SELECT p.id, p.workspace_id AS "workspaceId", p.name, p.code, p.hides_short_ids AS "hidesShortIds",
+              (SELECT pl.area_id FROM place pl WHERE pl.id = p.id) AS "personalAreaId",
+              p.archived_at IS NOT NULL AS archived, p.version,
+              CASE WHEN app.has_project_permission(p.id, 'project.manage') THEN p.sharing END AS sharing,
+              p.color
+         FROM project p
+        WHERE p.id = $1`,
+      [projectId],
+    );
+    return rows[0] ?? null;
+  });
+}
+
 export type ProjectChange = ProjectDetailsChange & {
   /** The version the change is based on. */
   version: number;

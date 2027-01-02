@@ -17,7 +17,11 @@ export default async function BaseWebhooksPage({
   params: Promise<{ id: string; baseId: string }>;
 }) {
   const { id, baseId } = await params;
-  const { session, actor, tables } = await requireBaseTables(id, baseId);
+  const {
+    session,
+    reader: actor,
+    tables,
+  } = await requireBaseTables(id, baseId);
   // Refused without project.manage, like the other settings pages.
   const result = await listBaseWebhooks(actor, baseId);
   if (result.status !== "ok") notFound();

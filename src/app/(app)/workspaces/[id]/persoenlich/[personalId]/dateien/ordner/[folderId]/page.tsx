@@ -13,7 +13,7 @@ export default async function FolderInPersonalPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, personalId, folderId } = await params;
-  const { actor, personal } = await requirePersonal(id, personalId);
+  const { reader: actor, personal } = await requirePersonal(id, personalId);
   return (
     <FolderPage
       actor={actor}

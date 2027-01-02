@@ -43,7 +43,7 @@ vi.mock("@/lib/bases", () => ({
 }));
 vi.mock("@/lib/personal", () => ({ listPersonal: async () => null }));
 vi.mock("@/lib/permissions", () => ({
-  hasWorkspacePermission: async () => false,
+  heldWorkspacePermissions: async () => [],
 }));
 
 const portal: GrantedApp = {

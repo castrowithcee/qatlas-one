@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/page";
 import { SEARCH_PATH } from "@/lib/auth/routes";
-import { currentActor } from "../own-workspaces";
+import { currentReader } from "../own-workspaces";
 import { LiveTasks } from "../workspaces/[id]/aufgaben/live-tasks";
 import { searchChoices } from "./data";
 
@@ -14,7 +14,7 @@ export default async function SearchLayout({
   task: React.ReactNode;
 }) {
   await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   if (!actor) notFound();
   const { places } = await searchChoices(actor);
   return (

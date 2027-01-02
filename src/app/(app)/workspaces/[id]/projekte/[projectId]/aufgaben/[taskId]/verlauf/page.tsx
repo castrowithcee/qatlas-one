@@ -43,7 +43,10 @@ export default async function TaskHistoryPage({
 }) {
   const { id: workspaceId, projectId, taskId } = await params;
   const query = await searchParams;
-  const { actor, project } = await requireProject(workspaceId, projectId);
+  const { reader: actor, project } = await requireProject(
+    workspaceId,
+    projectId,
+  );
   const found = await taskWithHistory(actor, workspaceId, projectId, taskId);
   if (!found) notFound();
   const { task, canEdit } = found;

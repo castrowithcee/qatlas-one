@@ -13,7 +13,7 @@ export default async function FolderInBasePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, baseId, folderId } = await params;
-  const { actor, base } = await requireBase(id, baseId);
+  const { reader: actor, base } = await requireBase(id, baseId);
   return (
     <FolderPage
       actor={actor}

@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import type { Actor } from "@/lib/auth/actor";
 import { withActingAccount } from "@/lib/db";
 import { lockVersion, type VersionConflict } from "@/lib/db/version";
-import { DEPENDENT_TASK_SQL, type DependentTask } from "./dependencies";
+import type { DependentTask } from "./dependencies";
 import { selectEnd, type End } from "./end";
 import {
   insertTask,
@@ -12,8 +12,10 @@ import {
   type Task,
   type TaskChange,
 } from "./index";
+import { NEIGHBOUR_SQL } from "./neighbours";
 import { recordNamedTasks, recordTask } from "./record";
 import { shortIdSql } from "./short-id";
+import { editableSql } from "./sql";
 
 /**
  * Tasks below other tasks. The hierarchy says nothing about projects: a subtask may be in others
@@ -35,19 +37,10 @@ export type TaskHierarchy = {
 
 /** SQL for the hierarchy around the task t. The policy of task_parent leaves out hidden tasks. */
 export const HIERARCHY_SQL: Record<keyof TaskHierarchy, string> = {
-  parent: `(SELECT ${DEPENDENT_TASK_SQL}
-              FROM task_parent h
-              JOIN task o ON o.id = h.parent_id
-              JOIN task_status os ON os.id = o.status_id
-             WHERE h.task_id = t.id)`,
+  parent: NEIGHBOUR_SQL.parent,
   hiddenParent: `(app.has_task_parent(t.id)
                   AND NOT EXISTS (SELECT 1 FROM task_parent h WHERE h.task_id = t.id))`,
-  subtasks: `(SELECT COALESCE(json_agg(${DEPENDENT_TASK_SQL}
-                                       ORDER BY o.created_at, o.id), '[]'::json)
-                FROM task_parent h
-                JOIN task o ON o.id = h.task_id
-                JOIN task_status os ON os.id = o.status_id
-               WHERE h.parent_id = t.id)`,
+  subtasks: NEIGHBOUR_SQL.subtasks,
   hiddenSubtasks: "app.count_hidden_subtasks(t.id)",
   openSubtasks: "app.count_open_subtasks(t.id)",
 };
@@ -76,22 +69,21 @@ export function listSubtasksBelow(
   return withActingAccount(actor, async (client) => {
     // shortcut: whole trees at once, load per level when projects get trees of thousands.
     const result = await client.query<SubtaskNode>(
-      `WITH RECURSIVE below (id) AS (
-         SELECT task_id FROM task_parent WHERE parent_id = ANY ($2::uuid[])
+      `WITH RECURSIVE below (id, parent_id) AS (
+         SELECT task_id, parent_id FROM task_parent WHERE parent_id = ANY ($2::uuid[])
          UNION
-         SELECT h.task_id FROM below b JOIN task_parent h ON h.parent_id = b.id
+         SELECT h.task_id, h.parent_id FROM below b JOIN task_parent h ON h.parent_id = b.id
        )
-       SELECT o.id, ${shortIdSql("o.id")} AS "shortId", o.title, os.category AS "statusCategory", h.parent_id AS "parentId",
-              o.version, o.status_id AS status, app.has_task_permission(o.id, 'project.edit') AS "canEdit",
+       SELECT o.id, ${shortIdSql("o.id")} AS "shortId", o.title, os.category AS "statusCategory", b.parent_id AS "parentId",
+              o.version, o.status_id AS status,
+              ${editableSql("o.id")} AS "canEdit",
               app.count_hidden_subtasks(o.id) AS "hiddenSubtasks",
               app.count_open_subtasks(o.id) AS "openSubtasks",
               (SELECT tp.project_id FROM task_project tp
                 WHERE tp.task_id = o.id
-                  AND app.has_project_permission(tp.project_id, 'project.view')
                 ORDER BY (tp.project_id = $1) DESC, tp.project_id
                 LIMIT 1) AS "projectId"
          FROM below b
-         JOIN task_parent h ON h.task_id = b.id
          JOIN task o ON o.id = b.id
          JOIN task_status os ON os.id = o.status_id
         ORDER BY o.created_at, o.id`,

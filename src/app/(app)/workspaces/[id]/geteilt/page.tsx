@@ -15,7 +15,7 @@ import { listGrantedApps } from "@/lib/apps";
 import { requireSession } from "@/lib/auth/page";
 import { sharedPagesPath, workspaceTeamspacesPath } from "@/lib/auth/routes";
 import { listSharedWithMe } from "@/lib/shares";
-import { currentActor } from "../../../own-workspaces";
+import { currentReader } from "../../../own-workspaces";
 
 export const metadata: Metadata = { title: "Mit mir geteilt – Qatlas One" };
 
@@ -76,7 +76,7 @@ export default async function SharedPagesPage({
 }) {
   const { id } = await params;
   await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   const query = await searchParams;
   const pagesAfter = cursorOf(query[PAGES_AFTER], sharedPageCursorSchema);
   const appsAfter = cursorOf(query[APPS_AFTER], grantedAppCursorSchema);

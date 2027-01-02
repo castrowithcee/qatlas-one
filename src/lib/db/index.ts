@@ -7,8 +7,11 @@ import {
   type QueryResultRow,
 } from "pg";
 import { actingStatements } from "./acting";
+import { sharedReads, takeTurn } from "./reads";
 import { sharedTransaction, type SharedTransaction } from "./shared";
 import { namedStorageLimit } from "./storage-limit";
+
+export { outsideReads, readTogether } from "./reads";
 
 /**
  * The only module allowed to talk to the database. It connects with the runtime role
@@ -49,13 +52,21 @@ let pool: Pool | undefined;
 
 /** The shared pool. Only for libraries that need a pg Pool themselves (Better Auth). */
 export function getPool(): Pool {
-  pool ??= new Pool({
+  if (pool) return pool;
+  pool = new Pool({
     ...readDbConfig(),
     max: 10,
+    // What one page takes stays open. On a new connection PostgreSQL first reads its catalog and plans every query
+    // again, which takes about as long as the page.
+    min: 3,
+    // Then others can be prepared on it, see prepared.ts.
+    maxLifetimeSeconds: 3_600,
     // The policies make the planner expect far more work than there is, and compiling a query for it
     // takes longer than running it.
     options: "-c jit=off",
   });
+  // The next query tells. Without a listener a lost connection would end the process.
+  pool.on("error", () => {});
   return pool;
 }
 
@@ -283,6 +294,8 @@ export function withActingAccount<T>(
     }
     return fn(shared.client);
   }
+  const reads = sharedReads(actor);
+  if (reads) return takeTurn(reads, actor, currentPool(), fn);
   return withTransaction(async (client) => {
     for (const { text, values } of statements) await client.query(text, values);
     return fn(client);

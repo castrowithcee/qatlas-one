@@ -5,10 +5,12 @@ import type { Actor } from "@/lib/auth/actor";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { getWorkspaceCatalogs, type WorkspaceCatalogs } from "@/lib/catalogs";
 import { getProjectCatalogs } from "@/lib/catalogs/lists";
-import { getProjectFields, getRequiredFields } from "@/lib/fields";
+import { readTogether } from "@/lib/db";
+import { getRequiredFields } from "@/lib/fields";
 import { getTaskLists, getTaskView, type TaskLists } from "@/lib/tasks";
-import { readProject } from "../project";
+import { readProjectHead, readTaskFields } from "../project";
 import type { ManagedList } from "../../../kataloge/list-sheet";
+import { isTaskId } from "./detail/task-id";
 import { defaultPeople } from "./list-data";
 import { entriesOfList } from "./task-lists";
 import {
@@ -31,26 +33,30 @@ export async function sessionActor(): Promise<Actor> {
  * task is not part of this project or the actor does not see it.
  */
 export async function loadTaskForm(
-  actor: Actor,
+  who: Actor,
   workspaceId: string,
   projectId: string,
   taskId: string | null,
 ) {
-  const project = await readProject(actor, projectId);
+  if (taskId !== null && !isTaskId(taskId)) return null;
+  const actor = readTogether(who);
+  const project = await readProjectHead(actor, projectId);
   if (!project || project.workspaceId !== workspaceId) return null;
-  const view = await getTaskView(actor, projectId, taskId);
-  const data = view && (await getWorkspaceCatalogs(actor, workspaceId));
-  if (!view || !data) return null;
   // A new task gets the lists of the project, one that exists keeps its own.
-  const own = view.task ? null : await getProjectCatalogs(actor, projectId);
+  const [view, data, own, taskLists, required] = await Promise.all([
+    getTaskView(actor, projectId, taskId),
+    getWorkspaceCatalogs(actor, workspaceId),
+    taskId === null ? getProjectCatalogs(actor, projectId) : null,
+    taskId === null ? null : getTaskLists(actor, taskId),
+    taskId === null ? [] : getRequiredFields(actor, taskId),
+    // Those of the other projects follow, once it is clear which these are.
+    readTaskFields(actor, projectId),
+  ]);
+  if (!view || !data) return null;
   if (!view.task && !own) return null;
-  const taskLists = view.task && (await getTaskLists(actor, view.task.id));
   const fields = (await taskFields(actor, projectId, view.task)).filter(
     ({ fieldId }) => !view.hiddenFields.includes(fieldId),
   );
-  const required = view.task
-    ? await getRequiredFields(actor, view.task.id)
-    : [];
   // What only its other projects require has to be filled in as well before the task is done.
   const further = view.task
     ? required
@@ -132,7 +138,7 @@ async function taskFields(
       .filter((id) => id !== projectId),
   ];
   const all = (
-    await Promise.all(ids.map((id) => getProjectFields(actor, id, "task")))
+    await Promise.all(ids.map((id) => readTaskFields(actor, id)))
   ).flat();
   return all
     .filter(

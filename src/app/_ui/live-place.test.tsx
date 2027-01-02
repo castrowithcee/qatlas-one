@@ -149,6 +149,20 @@ describe("a link in the text of a page", () => {
     expect(router.push).toHaveBeenCalledTimes(1);
   });
 
+  it("stays within the app from a comment, too", async () => {
+    router.push.mockClear();
+    await open(
+      "project",
+      <div data-markdown>
+        <a {...{ href: "/workspaces/w/projekte/p/aufgaben/t" }}>WART-1</a>
+      </div>,
+    );
+    expect(isFollowed(screen.getByText("WART-1"))).toBe(false);
+    expect(router.push).toHaveBeenCalledExactlyOnceWith(
+      "/workspaces/w/projekte/p/aufgaben/t",
+    );
+  });
+
   it("does not follow it where the text is written, but does beside that text", async () => {
     router.push.mockClear();
     await open(

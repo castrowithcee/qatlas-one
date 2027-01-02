@@ -10,13 +10,11 @@ import { ignoredNotes } from "@/app/_ui/saved-view";
 import { getTimeZone } from "@/lib/accounts/time-zone";
 import { requireSession } from "@/lib/auth/page";
 import { workspaceProjectsPath } from "@/lib/auth/routes";
+import { hasOwnTasks } from "@/lib/tasks";
 import { listMyViews } from "@/lib/views/my-tasks";
+import { currentReader } from "../../../own-workspaces";
 import { fieldLinks } from "../projekte/field-links";
-import { sessionActor } from "../projekte/[projectId]/project";
-import {
-  withParentLinks,
-  withSubtasksBelow,
-} from "../projekte/[projectId]/aufgaben/hierarchy-data";
+import { withSubtasksBelow } from "../projekte/[projectId]/aufgaben/hierarchy-data";
 import {
   withPeopleOf,
   withTaskPeople,
@@ -44,7 +42,6 @@ import {
 } from "../projekte/[projectId]/tabelle/table";
 import { myViewAction } from "./actions";
 import {
-  hasTasks,
   loadMyTaskGroups,
   loadMyTasks,
   myViewItems,
@@ -65,13 +62,17 @@ export default async function MyTasksPage({
 }) {
   const { id } = await params;
   await requireSession();
-  const actor = await sessionActor();
-  const loaded = actor && (await loadMyTasks(actor, id));
-  const views = loaded && (await listMyViews(actor, id));
+  const actor = await currentReader();
+  if (!actor) notFound();
+  const [loaded, views, hasTasks] = await Promise.all([
+    loadMyTasks(actor, id),
+    listMyViews(actor, id),
+    hasOwnTasks(actor, id),
+  ]);
   if (!loaded || !views) notFound();
   const { place } = loaded;
 
-  if (!(await hasTasks(actor, id))) {
+  if (!hasTasks) {
     return (
       <EmptyState
         title="Dir ist noch keine Aufgabe zugewiesen"
@@ -136,7 +137,7 @@ export default async function MyTasksPage({
           {...shared}
           place={placeOf(place, groups)}
           source={found.source}
-          groups={await withParentLinks(actor, anyProject, groups)}
+          groups={groups}
         />
       </>
     );
@@ -220,10 +221,7 @@ export default async function MyTasksPage({
     ) : (
       <>
         <SavedViews {...bar} />
-        <TaskList
-          {...named}
-          groups={await withSubtasksBelow(actor, anyProject, groups)}
-        />
+        <TaskList {...named} groups={groups} />
       </>
     );
   }

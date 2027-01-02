@@ -10,7 +10,7 @@ export default async function BaseSettingsLayout({
   params: Promise<{ id: string; baseId: string }>;
 }) {
   const { id, baseId } = await params;
-  const { actor, base } = await requireBase(id, baseId);
+  const { reader: actor, base } = await requireBase(id, baseId);
   return (
     <PlaceSettings
       actor={actor}

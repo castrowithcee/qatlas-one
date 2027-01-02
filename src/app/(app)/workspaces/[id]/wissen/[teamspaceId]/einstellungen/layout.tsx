@@ -10,7 +10,7 @@ export default async function TeamspaceSettingsLayout({
   params: Promise<{ id: string; teamspaceId: string }>;
 }) {
   const { id, teamspaceId } = await params;
-  const { actor } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor } = await requireTeamspace(id, teamspaceId);
   return (
     <PlaceSettings
       actor={actor}
