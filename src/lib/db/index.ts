@@ -222,6 +222,26 @@ export function withSharedTransaction<T>(
 }
 
 /**
+ * Like withSharedTransaction, but everything that fn does is taken back, also when it is part of a larger transaction
+ * that is committed later. Its work for the end is left out. A sequence does not go back.
+ */
+export function withRollback<T>(
+  actor: Actor,
+  fn: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  return withSharedTransaction(actor, async (client) => {
+    const own: SharedTransaction = { actor, client, open: true, atEnd: [] };
+    await client.query("SAVEPOINT taken_back");
+    try {
+      return await sharedTransaction.run(own, () => fn(client));
+    } finally {
+      own.open = false;
+      await client.query("ROLLBACK TO SAVEPOINT taken_back");
+    }
+  });
+}
+
+/**
  * Runs work of a transaction at its end, before the commit: at once, or after everything else when
  * other operations may still follow in a shared transaction. For what takes a lock that nobody may
  * hold while waiting for another one.

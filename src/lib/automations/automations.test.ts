@@ -4,14 +4,13 @@ import { BASE_FAILURE_REASONS, BASE_PLACEHOLDERS } from "./base-rules";
 import {
   checkTitleTemplate,
   customFieldId,
-  fillTitle,
+  fitTitle,
   isSettableField,
   isTriggerField,
   readFieldValue,
 } from "./rules";
 
 const id = "0b6f5c1e-1111-4222-8333-444455556666";
-const values = { Name: "Angebot", Projekt: "Umzug", Datum: "24.12.2026" };
 
 describe("the title of a new task", () => {
   it("takes known placeholders only", () => {
@@ -31,27 +30,15 @@ describe("the title of a new task", () => {
     );
   });
 
-  it("never reads what is put in for placeholders", () => {
-    expect(fillTitle("{Name} in {Projekt}", values)).toBe("Angebot in Umzug");
-    expect(
-      fillTitle("{Name} am {Datum}", { ...values, Name: "{Datum} $& $1" }),
-    ).toBe("{Datum} $& $1 am 24.12.2026");
-  });
-
   it("stays one line within the longest title", () => {
-    const long = fillTitle("Prüfen: {Name}", {
-      ...values,
-      Name: "x".repeat(TITLE_MAX_LENGTH),
-    });
+    const long = fitTitle(`Prüfen: ${"x".repeat(TITLE_MAX_LENGTH)}`);
     expect(long).toHaveLength(TITLE_MAX_LENGTH);
     expect(long.startsWith("Prüfen: x")).toBe(true);
     // No half of a character that takes two.
-    const cut = fillTitle("a{Name}", { ...values, Name: "🎄".repeat(300) });
+    const cut = fitTitle(`a${"🎄".repeat(300)}`);
     expect(cut).toHaveLength(TITLE_MAX_LENGTH - 1);
     expect(cut.isWellFormed()).toBe(true);
-    expect(fillTitle("{Projekt} x", { ...values, Projekt: "a\n b" })).toBe(
-      "a b x",
-    );
+    expect(fitTitle(" a\n b x ")).toBe("a b x");
   });
 });
 
@@ -63,14 +50,6 @@ describe("a rule of a base", () => {
       "message",
     );
     expect(checkTitleTemplate(title)).toHaveProperty("message");
-    expect(
-      fillTitle(title, {
-        Name: "{Base}",
-        Tabelle: "Weine",
-        Base: "Keller",
-        Datum: "24.12.2026",
-      }),
-    ).toBe("{Base} in Weine, Keller am 24.12.2026");
   });
 
   it("knows nothing of tasks that set it off", () => {

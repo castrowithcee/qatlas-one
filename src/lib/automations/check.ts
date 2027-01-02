@@ -24,11 +24,11 @@ export type InvalidAutomation = {
 export type Place = { placeId: string; workspaceId: string };
 export type Checked<T> = { ok: T } | { message: string };
 
-const NO_FIELD =
+export const NO_FIELD =
   "Not a field of the tasks in this project that a rule can use.";
 
 /** A value for a field that every task has, and that what it refers to can be chosen here. */
-async function checkFixedValue(
+export async function checkFixedValue(
   client: PoolClient,
   { placeId, workspaceId }: Place,
   field: Parameters<typeof readFieldValue>[0],
@@ -113,6 +113,31 @@ async function readTrigger(
   );
 }
 
+/** Why the acting account cannot add tasks to the project, null when it can. */
+export async function refuseProject(
+  client: PoolClient,
+  workspaceId: string,
+  projectId: unknown,
+): Promise<{ message: string } | null> {
+  const found = isId(projectId)
+    ? await client.query(
+        "SELECT 1 FROM project WHERE id = $1 AND workspace_id = $2 AND archived_at IS NULL",
+        [projectId, workspaceId],
+      )
+    : null;
+  return found?.rows[0] &&
+    (await clientHasProjectPermission(
+      client,
+      projectId as string,
+      "project.edit",
+    ))
+    ? null
+    : {
+        message:
+          "Only a project of this workspace in which you may create tasks.",
+      };
+}
+
 /** What is the same for a rule of a project and of a base. */
 export async function checkNewTask(
   client: PoolClient,
@@ -124,21 +149,8 @@ export async function checkNewTask(
   }: { type: "create_task"; projectId: string; title: string },
   placeholders?: readonly string[],
 ): Promise<Checked<{ type: "create_task"; projectId: string; title: string }>> {
-  const found = isId(projectId)
-    ? await client.query(
-        "SELECT 1 FROM project WHERE id = $1 AND workspace_id = $2 AND archived_at IS NULL",
-        [projectId, workspaceId],
-      )
-    : null;
-  if (
-    !found?.rows[0] ||
-    !(await clientHasProjectPermission(client, projectId, "project.edit"))
-  ) {
-    return {
-      message:
-        "Only a project of this workspace in which you may create tasks.",
-    };
-  }
+  const refused = await refuseProject(client, workspaceId, projectId);
+  if (refused) return refused;
   const checked = checkTitleTemplate(title, placeholders);
   return "message" in checked
     ? checked
@@ -164,7 +176,7 @@ export async function checkWebhookCall(
   client: PoolClient,
   { placeId }: Place,
   { type, webhookId }: Extract<AutomationAction, { type: "call_webhook" }>,
-  where: "project" | "base",
+  where: "project" | "base" | "place",
 ): Promise<Checked<{ type: "call_webhook"; webhookId: string }>> {
   const found = isId(webhookId)
     ? await client.query(
@@ -179,6 +191,37 @@ export async function checkWebhookCall(
 /** Of a rule for which app.automation_fault finds webhook_unavailable. */
 export const NO_WEBHOOK = "The webhook does not exist any more.";
 
+/** A field of the tasks in the project and what it is set to, both in their normal form. */
+export async function checkNewTaskValue(
+  client: PoolClient,
+  place: Place,
+  field: string,
+  value: unknown,
+): Promise<Checked<{ field: string; value: unknown }>> {
+  if (value === undefined) return { message: "The value is missing." };
+  const id = customFieldId(field);
+  if (id !== null) {
+    const checked = await checkFieldValues(client, {
+      workspaceId: place.workspaceId,
+      projectIds: [place.placeId],
+      target: "task",
+      values: { [id]: value },
+      current: {},
+    });
+    if (checked.status === "invalid") return { message: checked.message };
+    return {
+      ok: {
+        field: `customFields.${id}`,
+        // Nothing changes for a value that means none.
+        value: checked.changes[0]?.value ?? null,
+      },
+    };
+  }
+  if (!isSettableField(field)) return { message: NO_FIELD };
+  const checked = await checkFixedValue(client, place, field, value);
+  return "message" in checked ? checked : { ok: { field, value: checked.ok } };
+}
+
 async function readAction(
   client: PoolClient,
   place: Place,
@@ -186,32 +229,15 @@ async function readAction(
 ): Promise<Checked<AutomationAction>> {
   switch (action.type) {
     case "set_field": {
-      const { type, field, value } = action;
-      if (value === undefined) return { message: "The value is missing." };
-      const id = customFieldId(field);
-      if (id !== null) {
-        const checked = await checkFieldValues(client, {
-          workspaceId: place.workspaceId,
-          projectIds: [place.placeId],
-          target: "task",
-          values: { [id]: value },
-          current: {},
-        });
-        if (checked.status === "invalid") return { message: checked.message };
-        return {
-          ok: {
-            type,
-            field: `customFields.${id}`,
-            // Nothing changes for a value that means none.
-            value: checked.changes[0]?.value ?? null,
-          },
-        };
-      }
-      if (!isSettableField(field)) return { message: NO_FIELD };
-      const checked = await checkFixedValue(client, place, field, value);
+      const checked = await checkNewTaskValue(
+        client,
+        place,
+        action.field,
+        action.value,
+      );
       return "message" in checked
         ? checked
-        : { ok: { type, field, value: checked.ok } };
+        : { ok: { type: action.type, ...checked.ok } };
     }
     case "create_task":
       return checkNewTask(client, place, action);

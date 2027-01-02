@@ -30,6 +30,7 @@ import { isId } from "./rules";
 
 /** Checks what somebody wants a rule of a base to be, with the rights of the acting account. */
 
+export const NO_VALUE = "The value is missing.";
 const NO_TABLE = "Not a table of this base.";
 const NO_FIELD = "Not a field of this table that a rule can use here.";
 
@@ -135,13 +136,35 @@ async function readAction(
       ? { ok: { type, accountId: accountId.toLowerCase() } }
       : { message: "Only an account that sees this base." };
   }
-  const { fields } = await loadShape(client, tableId);
-  const field = fieldIn(fields, action.fieldId);
   if (action.type === "notify") {
+    const { fields } = await loadShape(client, tableId);
+    const field = fieldIn(fields, action.fieldId);
     return field?.type === "person"
       ? { ok: { type: action.type, fieldId: field.id } }
       : { message: "Not a field with a person." };
   }
+  const checked = await checkNewEntryValue(
+    client,
+    place.workspaceId,
+    tableId,
+    action.fieldId,
+    action.value,
+  );
+  return "message" in checked
+    ? checked
+    : { ok: { type: action.type, ...checked.ok } };
+}
+
+/** A field of the table and what it is set to, both in their normal form. */
+export async function checkNewEntryValue(
+  client: PoolClient,
+  workspaceId: string,
+  tableId: string,
+  fieldId: string,
+  value: unknown,
+): Promise<Checked<{ fieldId: string; value: unknown }>> {
+  const { fields } = await loadShape(client, tableId);
+  const field = fieldIn(fields, fieldId);
   if (
     !field ||
     isComputed(field.type) ||
@@ -150,18 +173,16 @@ async function readAction(
   ) {
     return { message: "Not a field of this table that a rule can set." };
   }
-  if (action.value === undefined) return { message: "The value is missing." };
+  if (value === undefined) return { message: NO_VALUE };
   const checked = await checkNewValue(
     client,
-    place.workspaceId,
+    workspaceId,
     tableId,
     field.id,
-    action.value,
+    value,
   );
   return checked.ok
-    ? {
-        ok: { type: action.type, fieldId: field.id, value: checked.value },
-      }
+    ? { ok: { fieldId: field.id, value: checked.value } }
     : { message: checked.message };
 }
 

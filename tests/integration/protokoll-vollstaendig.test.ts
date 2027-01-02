@@ -58,7 +58,7 @@ const WITHOUT_SOURCE: Record<string, string> = {
   ),
   ...because(
     "work of the server, which ends by itself",
-    `automation_run webhook_delivery base_conversion base_undo base_undo_entry file_upload file_finding file_open
+    `automation_run automation_run_step webhook_delivery base_conversion base_undo base_undo_entry file_upload file_finding file_open
      deadline_told token_expiry_told page_notified change change_head purged personal_departure personal_export
      task_import task_import_item task_origin page_import page_import_item page_import_content page_import_origin
      page_import_source base_import base_import_item base_import_content base_import_link base_import_origin

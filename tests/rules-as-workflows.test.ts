@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WORKFLOW_DIRECTORY } from "@/lib/workflows/areas";
-import { checkForPublishing } from "@/lib/workflows/publishing";
+import { checkWorkflow } from "@/lib/workflows/check";
 import { readWorkflow, type Workflow } from "@/lib/workflows/schema";
 import {
   BASE_ACTIONS,
@@ -52,7 +52,9 @@ describe("a rule as a workflow", () => {
       expect(read, JSON.stringify(rule)).toEqual({ ok: true, workflow });
       expect(ruleOfWorkflow(workflow)).toEqual(rule);
       expect(
-        checkForPublishing(workflow, place).map(({ code }) => code),
+        checkWorkflow(workflow, place, WORKFLOW_DIRECTORY).map(
+          ({ code }) => code,
+        ),
         JSON.stringify(rule),
       ).toEqual(isHidden(rule) ? ["missing_setting"] : []);
     }
