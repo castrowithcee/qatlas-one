@@ -986,6 +986,7 @@ describe("tokens", () => {
         },
       ],
       personal: [],
+      areas: { projects: [], knowledge: [], bases: [] },
     });
     const offered = async (n: Name) => {
       const options = await listScopeOptions(

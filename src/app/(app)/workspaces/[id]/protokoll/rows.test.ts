@@ -356,6 +356,29 @@ describe("toLogRow", () => {
         why,
       ]);
     }
+    // Whole areas stand in the line of the scope, before single places.
+    expect(
+      settingsChange(
+        content({
+          ...{ kind: "token" },
+          after: { readOnly: false, places: [HIDDEN], areas: ["projects"] },
+        }),
+        "UTC",
+      )?.after,
+    ).toBe(
+      "Recht: Lesen und schreiben\nUmfang: Alle Projekte, auch künftige, Keine Berechtigung",
+    );
+    expect(
+      settingsChange(
+        content({
+          ...{ kind: "token" },
+          after: { readOnly: false, places: [], areas: ["knowledge", "bases"] },
+        }),
+        "UTC",
+      )?.after,
+    ).toContain(
+      "Umfang: Alles Wissen, auch künftige, Alle Bases, auch künftige",
+    );
     const narrowed = {
       readOnly: false,
       places: null,

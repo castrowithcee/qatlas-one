@@ -1,4 +1,6 @@
+import { createTranslator } from "next-intl";
 import type { AuditContent, AuditPlace } from "@/lib/audit";
+import frame from "@/i18n/messages/de/frame.json";
 import { assistantOf, PROVIDERS } from "@/lib/assistants/catalog";
 import type { BaseProtection } from "@/lib/bases/rules";
 import type { StatusCategory } from "@/lib/catalogs/rules";
@@ -16,6 +18,7 @@ import { workflowTriggerLabel } from "@/app/_ui/rules/workflow-trigger";
 import { COLOR_NAMES, LABELS as SYMBOL_NAMES } from "@/app/_ui/symbol-names";
 import {
   TOKEN_RIGHT_SWITCHES,
+  type TokenArea,
   type TokenLevels,
   type TokenRight,
 } from "@/lib/tokens/levels";
@@ -33,6 +36,13 @@ import { CHAT_LEVEL_WORDS, levelsText } from "../../../konto/tokens/words";
 import { momentText, placeName } from "./change";
 
 /** Words for changes of tokens and settings, whose states are told in src/lib/audit/. */
+
+// The log is German only.
+const choice = createTranslator({
+  locale: "de",
+  messages: frame,
+  namespace: "choice",
+});
 
 export const isAboutSettings = (action: string, kind: string) =>
   action === "tokens" ||
@@ -343,7 +353,18 @@ export function settingsChange(
   const inBase = places[0]?.kind === "base";
   const words = (state: Record<string, unknown> | null) =>
     Object.entries(state ?? {})
+      .filter(([key]) => key !== "areas")
       .map(([key, value]) => {
+        // Whole areas and single places are one scope.
+        if (key === "places" && Array.isArray(state!.areas)) {
+          const scope = [
+            ...(state!.areas as TokenArea[]).map((area) =>
+              choice("allArea", { area }),
+            ),
+            ...(value as AuditPlace[]).map(placeName),
+          ];
+          return `Umfang: ${scope.join(", ")}`;
+        }
         const [name, format] = Object.hasOwn(WORDS, key)
           ? WORDS[key]!
           : [key, () => undefined];

@@ -73,8 +73,11 @@ function placeText(gain: Extract<TokenGain, { kind: "place" }>): string {
   return `${words[place]} (Workspace ${workspaceName})`;
 }
 
-/** What a changed token may do in addition. */
-export function gainText(gain: TokenGain, thing = "das Token"): string {
+/** What a changed token may do in addition, but for a whole area, see gain-texts.ts. */
+export function gainText(
+  gain: Exclude<TokenGain, { kind: "area" }>,
+  thing = "das Token",
+): string {
   switch (gain.kind) {
     case "write":
       return "Schreiben, bisher nur lesen";

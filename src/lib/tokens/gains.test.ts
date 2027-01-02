@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gainKey, gainsOf, type TokenRights } from "./gains";
 import { resolveAccess, type AccessInput, type TokenAccess } from "./levels";
-import type { ScopeOption } from "./scope";
+import { NO_AREAS, type ScopeOption } from "./scope";
 
 const place = (id: string, personal = false) => ({
   ...{ id, name: id, archived: false, personal },
@@ -19,7 +19,8 @@ const options: ScopeOption[] = [
 ];
 const access = (input: AccessInput) => resolveAccess(input) as TokenAccess;
 const all: TokenRights = {
-  ...{ workspaceIds: null, placeIds: null, excludesPersonal: false },
+  ...{ workspaceIds: null, placeIds: null, areas: NO_AREAS },
+  excludesPersonal: false,
   ...access({ readOnly: false }),
   limits: { requests: null, changes: null, concurrent: null },
 };
@@ -141,6 +142,32 @@ describe("gainsOf", () => {
       { place: "base", id: "d1", personal: false },
       { place: "personal", id: "m1" },
     ]);
+  });
+
+  it("names an area that is added as a whole, and nothing in less of it", () => {
+    const some = (areas: object, placeIds: string[] = []) => ({
+      ...only([], placeIds),
+      areas: { ...NO_AREAS, ...areas },
+    });
+    const projects = some({ projects: ["A"] });
+    expect(keys(some({}, ["a1"]), projects)).toEqual(["area:projects:A"]);
+    expect(
+      keys(some({}, ["a1"]), { ...projects, excludesPersonal: true }),
+    ).toEqual(["area:projects:A:team"]);
+    expect(
+      gainsOf(options, projects, some({ projects: ["A"], bases: ["B"] })),
+    ).toEqual([
+      { kind: "area", area: "bases", id: "B", name: "B", personal: true },
+    ]);
+    // From an area to places of it and of others.
+    expect(
+      keys(some({ knowledge: ["A"] }), some({}, ["t1", "m1", "a1"])),
+    ).toEqual(["place:a1"]);
+    expect(keys(projects, only(["A"]))).toEqual(["workspace:A"]);
+    expect(keys(only(["A"]), projects)).toEqual([]);
+    expect(keys(all, projects)).toEqual([]);
+    // Out of reach of the account, and kept.
+    expect(keys(some({ bases: ["X"] }), some({ bases: ["X"] }))).toEqual([]);
   });
 
   it("names a limit that is higher or gone", () => {
