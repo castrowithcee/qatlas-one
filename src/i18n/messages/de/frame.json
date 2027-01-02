@@ -300,5 +300,11 @@
     "close": "Fenster schließen",
     "loading": "Wird geladen …",
     "failed": "Der Chat lässt sich gerade nicht laden."
+  },
+  "choice": {
+    "choose": "{what} wählen",
+    "chosen": "Gewählt: {what}",
+    "remove": "{name} entfernen",
+    "count": "{count} gewählt"
   }
 }
