@@ -146,6 +146,7 @@ export type TokenSettings = TokenAccess & {
 
 const NO_SCOPE: TokenScope = {
   ...{ workspaces: [], projects: [], teamspaces: [], bases: [], personal: [] },
+  areas: { projects: [], knowledge: [], bases: [] },
 };
 
 function valuesOf(token: TokenSettings): TokenValues {

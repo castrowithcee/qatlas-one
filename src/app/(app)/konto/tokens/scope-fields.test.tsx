@@ -66,6 +66,7 @@ const scope: TokenScope = {
   teamspaces: [],
   bases: [],
   personal: [],
+  areas: { projects: [], knowledge: [], bases: [] },
 };
 
 const settings: TokenSettings = {

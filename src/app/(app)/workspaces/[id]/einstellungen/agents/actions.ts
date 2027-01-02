@@ -19,14 +19,13 @@ import {
   type CreateWorkspaceAgentResult,
   type DeleteWorkspaceAgentResult,
 } from "@/lib/agents/workspace";
-import { gainKey } from "@/lib/tokens/gains";
 import {
   enteredAccess,
   enteredExpiry,
   enteredIn,
   enteredLimits,
 } from "../../../../konto/tokens/form-values";
-import { gainText } from "../../../../konto/tokens/words";
+import { gainTexts } from "../../../../konto/tokens/gain-texts";
 
 export type Notice = { tone: "info" | "error"; message: string };
 type Entered = Record<string, string[]>;
@@ -233,10 +232,7 @@ export async function changeTokenAction(form: FormData): Promise<TokenState> {
     return {
       message: "Das Token bekäme mehr Rechte. Bestätige das zuerst.",
       entered: enteredIn(form),
-      gains: result.gains.map((gain) => ({
-        key: gainKey(gain),
-        text: gainText(gain),
-      })),
+      gains: await gainTexts(result.gains),
     };
   }
   if (result.status === "version_conflict") refresh();

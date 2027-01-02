@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { TokenArea } from "@/lib/tokens/levels";
 
 const [ACCOUNT, PERSON, WORKSPACE, AGENT, VIRTUAL, TOKEN] = Array.from(
   { length: 6 },
@@ -74,9 +75,9 @@ beforeEach(() => {
     if (text.includes("count(*) FROM api_token")) return [{ count: "0" }];
     if (text.includes("AS seen")) {
       return [
-        { id: OPEN, reachable: true, seen: true },
-        { id: WEAK, reachable: false, seen: true },
-        { id: HIDDEN, reachable: false, seen: false },
+        { id: OPEN, reachable: true, seen: true, kind: "project" },
+        { id: WEAK, reachable: false, seen: true, kind: "project" },
+        { id: HIDDEN, reachable: false, seen: false, kind: null },
       ];
     }
     if (text.includes("FOR UPDATE")) {
@@ -93,6 +94,8 @@ beforeEach(() => {
           excludesPersonal: true,
           workspaceIds: [],
           placeIds: [LEFT],
+          areas: { projects: [], knowledge: [], bases: [] },
+          ...{ followsAgent: false, followsAreas: ["bases"] },
           limits: NO_LIMITS,
         },
       ];
@@ -178,6 +181,8 @@ describe("a token of an agent of a workspace", () => {
       "none",
       // The end that a new token gets by default.
       expect.any(String),
+      // Follows all of the agent, so no area of its own.
+      [],
     ]);
     expect(values[5]).toBe(false);
   });
@@ -209,6 +214,26 @@ describe("a token of an agent of a workspace", () => {
     expect(await statusOf([OPEN, WEAK])).toBe("beyond_rights");
     expect(await statusOf([HIDDEN])).toBe("invalid_scope");
     expect(await statusOf([PERSON])).toBe("invalid_scope");
+  });
+
+  it("follows areas, each with what its creator may do as well", async () => {
+    const create = async (areas: TokenArea[], placeIds: string[] = []) => {
+      const made = await createAgentToken(signedIn, WORKSPACE, AGENT, {
+        ...{ ...token, placeIds, areas },
+      });
+      expect(made.status).toBe("created");
+      const { values } = calls.at(-1)!;
+      return [values[6], values[11], values.at(-1)];
+    };
+    expect(await create(["projects"])).toEqual([[OPEN], false, ["projects"]]);
+    expect(await create(["bases"])).toEqual([[], false, ["bases"]]);
+    expect(await create(["bases"], [OPEN])).toEqual([
+      ...[[OPEN], false, ["bases"]],
+    ]);
+    // All of them are what the agent has altogether.
+    expect(await create(["bases", "projects", "knowledge"])).toEqual([
+      ...[[OPEN], true, []],
+    ]);
   });
 
   it("never gets the right to automate, which needs a person", async () => {
@@ -264,11 +289,20 @@ describe("a token of an agent of a workspace", () => {
     );
     expect(asked).toMatchObject({
       status: "needs_confirmation",
-      gains: [{ kind: "place", id: OPEN }],
+      // The bases it follows already.
+      gains: [
+        { kind: "area", area: "projects", id: WORKSPACE, personal: false },
+        { kind: "area", area: "knowledge" },
+        { kind: "place", id: OPEN },
+      ],
     });
     const done = await changeAgentToken(signedIn, WORKSPACE, AGENT, TOKEN, {
       ...change,
-      confirmed: [`place:${OPEN}`],
+      confirmed: [
+        `area:projects:${WORKSPACE}:team`,
+        `area:knowledge:${WORKSPACE}:team`,
+        `place:${OPEN}`,
+      ],
     });
     expect(done.status).toBe("changed");
     expect(calls.at(-1)!.values[4]).toEqual([LEFT, OPEN]);

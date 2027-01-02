@@ -16,7 +16,6 @@ import {
   endConnection,
   renameConnection,
 } from "@/lib/assistants";
-import { gainKey } from "@/lib/tokens/gains";
 import {
   enteredAccess,
   enteredChat,
@@ -24,7 +23,7 @@ import {
   enteredIn,
   enteredLimits,
 } from "./form-values";
-import { gainText } from "./words";
+import { gainTexts } from "./gain-texts";
 
 export type CreateTokenState =
   | {
@@ -202,12 +201,12 @@ const changeInput = (form: FormData) => ({
   confirmed: form.getAll("confirmed").map(String),
 });
 
-function changed(
+async function changed(
   form: FormData,
   result: ChangeApiTokenResult,
   thing = "das Token",
   messages: Partial<typeof SAVE_MESSAGES> = {},
-): ChangeTokenState {
+): Promise<ChangeTokenState> {
   if (result.status === "changed") {
     refresh();
     return null;
@@ -216,10 +215,7 @@ function changed(
     return {
       message: `${thing[0]!.toUpperCase()}${thing.slice(1)} bekäme mehr Rechte. Bestätige das zuerst.`,
       entered: enteredIn(form),
-      gains: result.gains.map((gain) => ({
-        key: gainKey(gain),
-        text: gainText(gain, thing),
-      })),
+      gains: await gainTexts(result.gains, thing),
     };
   }
   // The form keeps what was entered, but the next one starts from the new state.

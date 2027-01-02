@@ -387,6 +387,7 @@ describe("the restriction itself", () => {
         teamspaces: [],
         bases: [],
         personal: [],
+        areas: { projects: [], knowledge: [], bases: [] },
       },
       excludesPersonal: false,
       expiresAt: null,
@@ -402,6 +403,7 @@ describe("the restriction itself", () => {
       teamspaces: [],
       bases: [],
       personal: [],
+      areas: { projects: [], knowledge: [], bases: [] },
     });
   });
 
