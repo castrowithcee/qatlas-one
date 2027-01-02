@@ -4,6 +4,7 @@ import {
   cleanup,
   fireEvent,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -105,9 +106,14 @@ const openPicker = async (what: string) => {
   await click(
     screen.getByRole("button", { name: `${what} wählen`, hidden: true }),
   );
-  await screen.findByRole(
-    "listbox",
-    { name: what, hidden: true },
+  // The list stands there before its entries do.
+  await waitFor(
+    () =>
+      expect(
+        screen
+          .getByRole("listbox", { name: what, hidden: true })
+          .querySelector("[role=option][data-key]"),
+      ).toBeTruthy(),
     { timeout: 15_000 },
   );
 };
@@ -385,8 +391,7 @@ it("presets the workspace somebody comes from and keeps a choice after a refusal
   );
 
   // Behind "all" what is chosen does not count.
-  await click(screen.getByRole("button", { name: "Workspaces wählen" }));
-  await screen.findByRole("listbox", { hidden: true }, { timeout: 15_000 });
+  await openPicker("Workspaces");
   await pick(/^A$/);
   fireEvent.click(screen.getByRole("radio", { name: /^Alle Workspaces/ }));
   await submit();
