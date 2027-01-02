@@ -105,6 +105,7 @@ export function watchHoverCards(
   let shown: Shown | null = null;
   let pending: {
     anchor: Element;
+    target: Target;
     byFocus: boolean;
     timer?: ReturnType<typeof setTimeout>;
     request: AbortController;
@@ -172,6 +173,7 @@ export function watchHoverCards(
     cancel();
     const mine = (pending = {
       anchor,
+      target,
       byFocus,
       request: new AbortController(),
     });
@@ -304,7 +306,11 @@ export function watchHoverCards(
     },
     scroll({ target }: Event) {
       if (inCard(target)) return;
-      if (!shown?.byFocus) close();
+      if (shown?.byFocus) return;
+      const waiting = pending;
+      close();
+      // The mouse still rests there, and nothing tells of it again.
+      if (waiting) wait(waiting.anchor, waiting.target, waiting.byFocus);
     },
     resize: close,
   };
@@ -317,6 +323,13 @@ export function watchHoverCards(
   // On the window and capturing: nothing below can keep an event from here.
   for (const [type, listener] of entries) {
     window.addEventListener(type, listener, true);
+  }
+  // A mouse that came to rest before this listened.
+  if (window.matchMedia("(hover: hover)").matches) {
+    const found = findHoverTarget(
+      [...document.querySelectorAll(":hover")].at(-1) ?? null,
+    );
+    if (found) wait(found.anchor, found.target, false);
   }
   return () => {
     close();

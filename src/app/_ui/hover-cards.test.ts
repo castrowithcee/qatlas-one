@@ -90,6 +90,31 @@ describe("cards", () => {
     expect(fetched.mock.calls[0]![1].signal.aborted).toBe(true);
   });
 
+  it("waits anew after a scroll below a resting mouse", async () => {
+    pointer("pointerover", byId("task"));
+    await rest(300);
+    document.dispatchEvent(new Event("scroll"));
+    await rest(300);
+    expect(fetched).not.toHaveBeenCalled();
+    await rest(100);
+    expect(shown?.data).toMatchObject({ kind: "task" });
+  });
+
+  it("finds a mouse that rested before it listened", async () => {
+    stop();
+    const find = document.querySelectorAll.bind(document);
+    vi.spyOn(document, "querySelectorAll").mockImplementation(((
+      selector: string,
+    ) =>
+      selector === ":hover"
+        ? [document.body, byId("task")]
+        : find(selector)) as typeof document.querySelectorAll);
+    stop = watchHoverCards((next) => (shown = next));
+    await rest();
+    expect(shown?.anchor).toBe(byId("task"));
+    vi.restoreAllMocks();
+  });
+
   it("shows nothing for what is not found", async () => {
     fetched.mockResolvedValue(new Response(null, { status: 404 }));
     pointer("pointerover", byId("person"));
