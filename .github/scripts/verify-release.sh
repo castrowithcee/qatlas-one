@@ -32,10 +32,16 @@ check_notes() {
 check_notes notes "$NOTES"
 
 # matching-refs answers with an empty list instead of an error when the tag does not exist.
-tags="$(gh api "repos/$REPO/git/matching-refs/tags/$VERSION" --jq '.[].ref')"
-if grep -qxF "refs/tags/$VERSION" <<< "$tags"; then
+tags="$(gh api --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")')"
+if grep -qxF "$VERSION" <<< "$tags"; then
   refuse "tag $VERSION exists already, a version number is never reused"
 fi
+# "~" sorts before the end, as a pre-release comes before its version.
+highest_of() {
+  printf '%s\n' "$@" | { grep -E "$semver" || true; } | tr - '~' | LC_ALL=C sort -V | tail -n 1 | tr '~' -
+}
+latest="$(highest_of "$tags")"
+[ "$(highest_of "$tags" "$VERSION")" = "$VERSION" ] || refuse "$VERSION is lower than $latest, which exists already"
 
 if [ -z "$COMMIT" ]; then
   candidates="$(gh api "repos/$REPO/commits?sha=main&per_page=50" --jq '.[].sha')"
@@ -56,18 +62,29 @@ case "$relation" in
   *) refuse "commit $COMMIT is not on main" ;;
 esac
 
+# Servers update to the highest version on their own, and an older state cannot read a newer database.
+if [ -n "$latest" ]; then
+  relation="$(gh api "repos/$REPO/compare/$latest...$COMMIT" --jq .status)" || refuse "cannot compare $COMMIT with $latest"
+  case "$relation" in
+    ahead | identical) ;;
+    *) refuse "commit $COMMIT does not contain $latest" ;;
+  esac
+fi
+
 state="$(final_check "$COMMIT")"
 [ "$state" = success ] || refuse "final-check of $COMMIT is $state, a release needs it green"
 
+# package.json only holds the major version: its checks allow breaks of published interfaces before v1, but not after.
 package="$(gh api -H "Accept: application/vnd.github.raw+json" "repos/$REPO/contents/package.json?ref=$COMMIT" --jq .version)"
-[ "$VERSION" = "v$package" ] || refuse "$VERSION does not match version $package in package.json of $COMMIT"
+[ "${VERSION%%.*}" = "v${package%%.*}" ] || refuse "$VERSION does not match major version ${package%%.*} in package.json of $COMMIT"
 
+number="${VERSION#v}"
 for image in $IMAGES; do
-  if answer="$(docker buildx imagetools inspect "$image:$package" 2>&1)"; then
-    refuse "$image:$package exists already, a version is never overwritten"
+  if answer="$(docker buildx imagetools inspect "$image:$number" 2>&1)"; then
+    refuse "$image:$number exists already, a version is never overwritten"
   fi
   # Anything but a clear "not found" could hide an existing version.
-  [[ "$answer" == *": not found"* ]] || refuse "cannot tell whether $image:$package exists: $answer"
+  [[ "$answer" == *": not found"* ]] || refuse "cannot tell whether $image:$number exists: $answer"
 done
 
 echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
