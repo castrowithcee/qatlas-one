@@ -32,6 +32,7 @@ const choices: RuleChoices = {
         ruleField(entryField("sum", "lookup")),
         ruleField(entryField("free", "button", { label: "Frei" })),
         ruleField(entryField("used", "button")),
+        ruleField(entryField("maker", "link")),
       ],
     },
   ],
@@ -46,7 +47,7 @@ const ids = (use: Parameters<typeof offeredFields>[2], rule?: string) =>
 
 describe("what a rule of a base can name", () => {
   it("offers only fields that hold their values", () => {
-    expect(ids("watched")).toEqual(["stock", "who"]);
+    expect(ids("watched")).toEqual(["stock", "who", "maker"]);
     expect(ids("settable")).toEqual(["stock", "who"]);
     expect(ids("person")).toEqual(["who"]);
   });
@@ -111,6 +112,19 @@ describe("ruleOf", () => {
     expect(ruleOf(draftOf(choices, gone), choices)).toMatchObject({
       part: "action",
     });
+  });
+
+  it("keeps a condition on a link, which it does not show", () => {
+    for (const value of ["north", null]) {
+      const stored = {
+        trigger: {
+          ...{ type: "entry.field_changed" as const, tableId: "t" },
+          ...{ fieldId: "maker", comparison: "eq" as const, value },
+        },
+        action: { type: "notify" as const, fieldId: "who" },
+      };
+      expect(ruleOf(draftOf(choices, stored), choices)).toEqual(stored);
+    }
   });
 
   it("starts for a button asked for and keeps a stored rule", () => {

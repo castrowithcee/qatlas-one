@@ -5,9 +5,11 @@ import {
 } from "@/lib/automations/rules";
 import type { PlaceKind } from "@/lib/permissions";
 import { FINDING_CODES } from "@/lib/workflows/check";
+import { RUN_STATES, WORKFLOW_REASONS } from "@/lib/workflows/reasons";
 import { MAX_WORKFLOW_BYTES, workflowSchema } from "@/lib/workflows/schema";
 import { versionField, type Endpoint } from "../contract";
 import { listQuery } from "../query";
+import { linkedId } from "../task-ids";
 import { actorSchema } from "./aufgaben";
 import { time } from "./automatisierung";
 import { personalParamsSchema } from "./persoenlich";
@@ -84,7 +86,7 @@ const findings = z.array(findingSchema).meta({
 });
 const document = workflowSchema.meta({
   description:
-    "The steps and their connections. A project or webhook that this account does not see is null, sending the null back keeps it. Without position unless asked for.",
+    "The steps and their connections. A project, webhook or table that this account does not see is null, sending the null back keeps it. Without position unless asked for.",
 });
 const toldShape = { ...workflowShape, findings };
 export const workflowWrittenSchema = z.object(toldShape);
@@ -145,7 +147,179 @@ export const workflowVersionCursorSchema = z.object({
   number: z.int().positive(),
 });
 
+const shownObject = z.looseObject({
+  type: z.string().meta({ description: "As in the workflow directory." }),
+  state: z.enum(["visible", "hidden", "new"]).meta({
+    description:
+      "hidden: this account cannot read it, or it is gone. new: a test would have made it.",
+  }),
+  id: z.uuid().nullable(),
+  title: z.string().nullable().meta({
+    description: "Empty for an entry without a name, null for a hidden object.",
+  }),
+});
+/** An object, the first ones of a list with their number, or a plain value. */
+const shownData = z.record(z.string(), z.unknown());
+const reason = z.enum(WORKFLOW_REASONS).nullable();
+const message = z
+  .string()
+  .nullable()
+  .meta({ description: "The reason in words." });
+const pass = z.array(z.int()).meta({
+  description:
+    "From 1, the last number is the pass of the innermost repetition. Empty outside of one.",
+});
+const durationMs = z.number().nullable();
+const runShape = {
+  id: z.uuid(),
+  status: z.enum(RUN_STATES).meta({
+    description:
+      "queued: has not begun yet. waiting: for the time in wakesAt. canceled: the workflow was switched off, changed or could not act any more.",
+  }),
+  reason: reason.meta({
+    description:
+      "Why it failed or was canceled, of one that is done why there was nothing to do.",
+  }),
+  message,
+  trigger: z.string().nullable(),
+  object: shownObject.meta({ description: "What set it off." }),
+  pressedBy: account.nullable().meta({
+    description: "Who pressed the button that set it off.",
+  }),
+  pressedByToken: z.string().nullable(),
+  happenedAt: time,
+  startedAt: time.nullable(),
+  finishedAt: time.nullable(),
+  durationMs,
+  wakesAt: time.nullable(),
+  workflowVersion: z.int().nullable().meta({
+    description:
+      "The published version that it goes through, also after a newer one. Null before it begins.",
+  }),
+  stepCount: z.int().meta({ description: "With the trigger." }),
+  repeatedAt: time.nullable().meta({
+    description: "When somebody last let it go on after it had failed.",
+  }),
+  repeatedBy: account.nullable(),
+  repeatable: z.boolean(),
+  version: z.int().meta({ description: "Needed to repeat it." }),
+};
+export const workflowRunSchema = z.object(runShape);
+const runDetailSchema = workflowRunSchema.extend({
+  failures: z
+    .array(z.object({ stepId: z.string(), pass, reason, message }))
+    .meta({ description: "The steps that failed, at most the first 20." }),
+});
+export const WORKFLOW_RUN_CORE_FIELDS = [
+  "id",
+  "status",
+  "message",
+  "object",
+  "happenedAt",
+  "durationMs",
+  "workflowVersion",
+  "version",
+] as const;
+export const workflowRunListQuerySchema = listQuery(
+  Object.keys(runShape),
+  WORKFLOW_RUN_CORE_FIELDS,
+).extend({
+  status: z.enum(RUN_STATES).optional().meta({
+    description: "Only runs in this state.",
+  }),
+});
+export const workflowRunCursorSchema = z.object({
+  seq: z.string().regex(/^\d{1,18}$/),
+});
+
+const stepShape = {
+  stepId: z.string(),
+  pass,
+  outlet: z.string().nullable().meta({
+    description:
+      "The way it left by. Of a repetition each while passes are to come.",
+  }),
+  reason: reason.meta({
+    description: "Why it failed or had nothing to do.",
+  }),
+  message,
+  passCount: z.int().nullable().meta({
+    description: "How many passes a repetition has.",
+  }),
+  uses: shownData.meta({
+    description: "The objects it worked with, by the name of the setting.",
+  }),
+  data: shownData.meta({
+    description:
+      "What it brought for later steps, by its name in the directory. Objects as in object of a run, of a list count and the first items.",
+  }),
+};
+const runStepShape = {
+  number: z.int().meta({
+    description: "Counts up in the order in which the steps began, with gaps.",
+  }),
+  ...stepShape,
+  status: z.enum(["running", "done", "failed", "canceled"]),
+  startedAt: time,
+  finishedAt: time.nullable(),
+  durationMs,
+};
+export const WORKFLOW_RUN_STEP_FIELDS = Object.keys(runStepShape);
+export const workflowRunStepListQuerySchema = listQuery(
+  WORKFLOW_RUN_STEP_FIELDS,
+  WORKFLOW_RUN_STEP_FIELDS,
+);
+export const workflowRunStepCursorSchema = z.object({
+  number: z.int().positive(),
+});
+
+export const workflowTestSchema = z.strictObject({
+  object: z
+    .strictObject({
+      type: z.string().max(40).meta({
+        description:
+          "The type of the first data of the trigger in the directory, such as task or entry.",
+      }),
+      id: linkedId(),
+    })
+    .meta({ description: "What would set it off." }),
+});
+const testSchema = z.object({
+  outcome: z.enum(["done", "failed", "stopped"]),
+  reason,
+  message,
+  stopReason: z.enum(["too_many_steps", "too_long"]).nullable().meta({
+    description:
+      "A test ends early after 200 steps or a few seconds. The steps until then are told.",
+  }),
+  source: z.enum(["draft", "published"]),
+  steps: z.array(
+    z.object({
+      ...stepShape,
+      status: z.enum(["done", "failed", "stopped"]),
+      wakesAt: time
+        .nullable()
+        .meta({ description: "Until when it would wait." }),
+      values: z
+        .array(
+          z.object({ data: z.string(), value: z.unknown(), text: z.string() }),
+        )
+        .meta({ description: "The data that it read and what it was." }),
+      texts: z.record(z.string(), z.string()).meta({
+        description:
+          "Texts with their data put in, by the name of the setting.",
+      }),
+    }),
+  ),
+});
+
 export const workflowParamsSchema = z.object({ workflowId: z.uuid() });
+export const workflowRunParamsSchema = workflowParamsSchema.extend({
+  runId: z.uuid(),
+});
+export const workflowRepetitionSchema = z.strictObject({
+  version: versionField,
+});
 export const workflowVersionParamsSchema = workflowParamsSchema.extend({
   number: z.coerce.number().int().min(1).max(999_999_999),
 });
@@ -385,5 +559,54 @@ export const workflowsEndpoints: Endpoint[] = [
     params: workflowVersionParamsSchema,
     query: positionsQuerySchema,
     responses: { 200: z.object({ ...publication, document }) },
+  },
+  {
+    method: "GET",
+    path: `${WORKFLOW}/runs`,
+    summary: "The runs of a workflow",
+    description: `The last one that was set off first. They are kept for 30 days after their end. ${MANAGE}`,
+    params: workflowParamsSchema,
+    query: workflowRunListQuerySchema,
+    responses: { 200: page(workflowRunSchema) },
+  },
+  {
+    method: "GET",
+    path: `${WORKFLOW}/runs/{runId}`,
+    summary: "A run of a workflow",
+    description: `With the steps that failed. Its whole way is in GET ${WORKFLOW}/runs/{runId}/steps, what the steps are in the version that it names. ${MANAGE}`,
+    params: workflowRunParamsSchema,
+    responses: { 200: runDetailSchema },
+  },
+  {
+    method: "GET",
+    path: `${WORKFLOW}/runs/{runId}/steps`,
+    summary: "The way of a run",
+    description: `Every step in every pass, the first one first. An object has a title only for who may read it. The log holds nothing of what an object says. ${MANAGE}`,
+    params: workflowRunParamsSchema,
+    query: workflowRunStepListQuerySchema,
+    responses: { 200: page(z.object(runStepShape)) },
+  },
+  {
+    method: "POST",
+    path: `${WORKFLOW}/runs/{runId}/repeat`,
+    right: "automate",
+    summary: "Let a failed run go on",
+    description: `From the step that failed, with the version, the account and the token that it began with. What was done stays done, of a repetition only the passes that failed are gone through again. Each failure once: 409 when somebody did it already, when the workflow is off, at rest or in the trash, or when that account may not act any more. ${WRITE}`,
+    params: workflowRunParamsSchema,
+    body: workflowRepetitionSchema,
+    responses: { 200: workflowRunSchema },
+    errors: [409],
+    versioned: true,
+  },
+  {
+    method: "POST",
+    path: `${WORKFLOW}/test`,
+    right: "automate",
+    summary: "Test a workflow",
+    description: `Tells for every step what would happen if the object set the workflow off now, and changes and sends nothing. Tests the draft, or what runs when there is none, for this account. What the trigger asks for besides the object is not checked. A step that waits only tells until when. 422 workflow_incomplete with workflowFindings when something is missing, 400 when what it names cannot be used by this account. ${WRITE}`,
+    params: workflowParamsSchema,
+    body: workflowTestSchema,
+    responses: { 200: testSchema },
+    errors: [422],
   },
 ];

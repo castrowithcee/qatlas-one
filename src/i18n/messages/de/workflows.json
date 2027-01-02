@@ -53,7 +53,10 @@
     "entry": "Eintrag",
     "table": "Tabelle",
     "base": "Base",
-    "item": "Aktueller Eintrag"
+    "item": "Aktueller Eintrag",
+    "entries": "Gefundene Einträge",
+    "count": "Anzahl der Einträge",
+    "more": "Mehr als gelesen"
   },
   "outlets": {
     "next": "Weiter",
@@ -66,6 +69,10 @@
     "match": {
       "all": "Alle treffen zu",
       "any": "Mindestens eine trifft zu"
+    },
+    "mode": {
+      "add": "Hinzufügen",
+      "remove": "Entfernen"
     },
     "comparison": {
       "eq": "ist",
@@ -87,10 +94,13 @@
     "text": "Ein Text. '{{schritt.daten}}' fügt Daten eines früheren Schritts ein, etwa '{{trigger.task.title}}'.",
     "choice": "Einer der genannten Werte.",
     "id": "Die ID des Objekts, das of nennt.",
-    "field": "Einer der Namen aus names, oder byId und danach die ID eines Felds. of nennt die Angabe, zu der das Feld gehört. Ohne of ist es ein Feld am Ort des Workflows. fits sagt, welche Felder gehen: watched hat einen gespeicherten Wert, settable lässt sich ändern, choice hat Optionen, date enthält ein Datum, button ist ein Knopf.",
-    "value": "Ein Wert, wie ihn das Feld annimmt, das of oder field nennt. null steht für kein Wert. Statt eines festen Werts geht '{\"data\": \"schritt.daten\"}' oder '{\"text\": \"Text mit {{schritt.daten}}\"}'.",
+    "field": "Einer der Namen aus names, oder byId und danach die ID eines Felds. of nennt die Angabe, zu der das Feld gehört. Ohne of ist es ein Feld am Ort des Workflows. fits sagt, welche Felder gehen: watched hat einen gespeicherten Wert, settable lässt sich ändern, choice hat Optionen, date enthält ein Datum, button ist ein Knopf, nach compared und sorted lässt sich suchen und sortieren, written nimmt einen Wert an, auch Verknüpfungen und Dateien, link führt zu anderen Objekten.",
+    "filter": "Eine Liste aus '{field, comparison, values}'. field ist einer der Namen aus names, oder byId und danach die ID eines Felds von dem, was of nennt. comparison und values stehen wie bei conditions, values können Daten früherer Schritte sein. Ein Feld mit Verknüpfungen vergleicht sich mit dem Objekt, zu dem es führt, als ID oder als '{\"data\": \"trigger.entry\"}'. Leere Daten erfüllen nur ne.",
+    "sort": "Eine Liste aus '{field, descending}', das erste zählt zuerst. field steht wie bei filter. Ohne descending kommt das Kleinste zuerst, leere Werte stehen immer am Ende.",
+    "values": "Eine Liste aus '{field, value}'. field steht wie bei filter, value wie bei value. Ein Feld mit Verknüpfungen oder Dateien nimmt eine Liste von IDs oder '{\"data\": \"schritt.daten\"}' mit einem Objekt oder einer Liste davon.",
+    "value": "Ein Wert, wie ihn das Feld annimmt, das of oder field nennt. null steht für kein Wert. Statt eines festen Werts geht '{\"data\": \"schritt.daten\"}' oder '{\"text\": \"Text mit {{schritt.daten}}\"}'. Mit objects können die Daten ein Objekt oder eine Liste davon sein, für ein Feld, das dorthin führt.",
     "person": "Die ID eines Kontos oder '{\"data\": \"schritt.daten\"}' mit einer Person.",
-    "data": "Daten eines früheren Schritts als schritt.daten, etwa trigger.task, oder eines ihrer Felder, etwa trigger.task.title. Ein eigenes Feld steht mit byId und seiner ID dahinter. objects nennt, welche Objekte gehen, leer heißt jedes. Mit list ist es eine Liste. Der Schritt muss auf jedem Weg davor liegen.",
+    "data": "Daten eines früheren Schritts als schritt.daten, etwa trigger.task, oder eines ihrer Felder, etwa trigger.task.title. Ein eigenes Feld steht mit byId und seiner ID dahinter. objects nennt, welche Objekte gehen, leer heißt jedes. Mit list ist es eine Liste, mit several ein Objekt oder eine Liste. Der Schritt muss auf jedem Weg davor liegen.",
     "conditions": "Eine Liste aus '{data, comparison, values}'. data ist ein Wert eines früheren Schritts. comparison ist eq, ne, lt, lte, gt, gte oder contains. Bei eq und contains genügt einer der Werte, bei ne darf es keiner sein. Die übrigen nehmen genau einen. null steht bei eq und ne für leer.",
     "cases": "Eine Liste aus '{outlet, values}'. outlet ist ein eigener Name für den Ausgang, values sind die Werte, die dorthin führen. Der erste passende zählt.",
     "time": "Eine Dauer als '{amount, unit}' mit minutes, hours, days oder weeks, oder '{\"data\": \"schritt.daten\"}' mit einem Datum."
@@ -215,6 +225,15 @@
           }
         }
       },
+      "changed": {
+        "label": "Eintrag geändert",
+        "help": "Ein Eintrag der Tabelle ändert sich, in welchen Feldern auch immer. Was zusammen gespeichert wird, zählt einmal. Das Anlegen zählt nicht.",
+        "settings": {
+          "tableId": {
+            "label": "Tabelle"
+          }
+        }
+      },
       "field_changed": {
         "label": "Feld eines Eintrags geändert",
         "help": "Ein Feld eines Eintrags der Tabelle ändert sich. Das Anlegen zählt nicht.",
@@ -231,7 +250,7 @@
           },
           "value": {
             "label": "Wert",
-            "help": "Es zählt nur eine Änderung, nach der das Feld so ist und vorher nicht war. Ohne Angabe zählt jede, mit null eine, die das Feld leert."
+            "help": "Es zählt nur eine Änderung, nach der das Feld so ist und vorher nicht war. Ohne Angabe zählt jede, mit null eine, die das Feld leert. Von mehreren Werten zählt ein einzelner, der neu ist, bei einer Verknüpfung die ID des Ziels. Dateien kennen nur null."
           }
         }
       },
@@ -275,6 +294,15 @@
           }
         }
       },
+      "form_submitted": {
+        "label": "Formular ausgefüllt",
+        "help": "Ein Formular legt einen Eintrag in der Tabelle an: in einer App, auch ohne Konto, oder auf einer Seite.",
+        "settings": {
+          "tableId": {
+            "label": "Tabelle"
+          }
+        }
+      },
       "set_field": {
         "label": "Feld eines Eintrags setzen",
         "help": "Ändert ein Feld eines Eintrags.",
@@ -288,6 +316,80 @@
           },
           "value": {
             "label": "Wert"
+          }
+        }
+      },
+      "search": {
+        "label": "Einträge suchen",
+        "help": "Findet die Einträge einer Tabelle, auf die die Bedingungen zutreffen, ohne Bedingung alle. Gelesen werden höchstens so viele, wie eine Wiederholung Durchläufe haben darf. „Mehr als gelesen“ sagt, ob es weitere gab.",
+        "settings": {
+          "tableId": {
+            "label": "Tabelle"
+          },
+          "match": {
+            "label": "Wann",
+            "help": "Ob alle Bedingungen zutreffen müssen oder eine genügt. Ohne Angabe alle."
+          },
+          "filter": {
+            "label": "Bedingungen"
+          },
+          "sort": {
+            "label": "Sortiert nach",
+            "help": "Ohne Angabe in der Reihenfolge der Tabelle."
+          }
+        }
+      },
+      "create": {
+        "label": "Eintrag anlegen",
+        "help": "Legt einen Eintrag in einer Tabelle an.",
+        "settings": {
+          "tableId": {
+            "label": "Tabelle"
+          },
+          "values": {
+            "label": "Werte",
+            "help": "Ein Feld, das nicht genannt ist, bekommt seinen Standardwert."
+          }
+        }
+      },
+      "change": {
+        "label": "Einträge ändern",
+        "help": "Ändert Felder eines Eintrags oder aller Einträge einer Liste. Lässt sich einer nicht ändern, bleiben alle, wie sie sind.",
+        "settings": {
+          "entries": {
+            "label": "Einträge"
+          },
+          "values": {
+            "label": "Werte",
+            "help": "Verknüpfungen und Dateien ersetzen die des Felds. Einzelne Verknüpfungen hinzuzufügen oder zu entfernen ist ein eigener Schritt."
+          }
+        }
+      },
+      "link": {
+        "label": "Einträge verknüpfen",
+        "help": "Fügt einem Feld Verknüpfungen hinzu oder entfernt sie und lässt die übrigen des Felds stehen. Lässt sich ein Eintrag nicht ändern, bleiben alle, wie sie sind.",
+        "settings": {
+          "entries": {
+            "label": "Einträge"
+          },
+          "fieldId": {
+            "label": "Feld"
+          },
+          "mode": {
+            "label": "Was"
+          },
+          "targets": {
+            "label": "Ziele",
+            "help": "Ein Eintrag, eine Aufgabe, ein Projekt oder eine Seite, je nachdem wohin das Feld führt, oder eine Liste davon."
+          }
+        }
+      },
+      "delete": {
+        "label": "Einträge löschen",
+        "help": "Legt einen Eintrag oder alle Einträge einer Liste in den Papierkorb. Lässt sich einer nicht löschen, bleiben alle.",
+        "settings": {
+          "entries": {
+            "label": "Einträge"
           }
         }
       }
@@ -337,7 +439,8 @@
     "unknown_data": "„{setting}“ nennt „{value}“. Diese Daten gibt es nicht.",
     "unavailable_data": "„{setting}“ nennt „{value}“. Der Schritt dazu liegt nicht auf jedem Weg davor.",
     "unfit_data": "„{setting}“ nennt „{value}“. Diese Daten passen hier nicht.",
-    "not_runnable": "Dieser Schritt lässt sich noch nicht ausführen. Veröffentlichen geht bisher nur mit einem Auslöser und einer einfachen Aktion danach."
+    "unfit_comparison": "„{setting}“ vergleicht mit „{value}“. Das geht mit diesen Daten nicht.",
+    "in_and_after": "Dieser Schritt gehört zu einem Durchlauf und zugleich zum Weg „Danach“. Trenne eine der Verbindungen und lege ihn für den anderen Weg neu an."
   },
   "trash": {
     "title": "Workflows",
@@ -350,5 +453,52 @@
     "refused": "Dafür fehlt dir die Berechtigung.",
     "signedOut": "Du bist nicht mehr angemeldet. Melde dich in einem neuen Tab an und versuche es erneut.",
     "unnamed": "Workflow"
+  },
+  "reasons": {
+    "manual": "Der Workflow ist ausgeschaltet.",
+    "access_lost": "Das Konto, für das der Lauf handelt, darf diesen Ort nicht mehr verwalten.",
+    "field_unavailable": "Ein Feld, das der Schritt nennt, gibt es nicht mehr.",
+    "project_unavailable": "Das Projekt ist nicht mehr da, archiviert oder für dieses Konto nicht erreichbar.",
+    "webhook_unavailable": "Den Webhook gibt es hier nicht mehr.",
+    "base_restricted": "Die Base ist beschränkt, und dieses Konto darf ihre Einträge nicht ändern.",
+    "paused": "Der Workflow wurde ausgeschaltet oder angehalten.",
+    "changed": "Der Workflow wurde geändert, bevor der Lauf begann.",
+    "at_rest": "Der Ort ist archiviert oder im Papierkorb.",
+    "import": "Das Datum war schon erreicht, als ein Import es brachte.",
+    "automation": "Ein Workflow hat das ausgelöst, und der startet keinen weiteren.",
+    "calculated": "Das Datum war schon erreicht, als eine Formel neu berechnet wurde.",
+    "entry_unavailable": "Der Eintrag ist nicht mehr da oder für dieses Konto nicht erreichbar.",
+    "base_locked": "Die Base ist gegen Änderungen gesperrt.",
+    "not_editable": "Dieses Konto darf das nicht ändern.",
+    "missing_fields": "Ohne weitere Pflichtfelder lässt sich die Aufgabe nicht so ändern.",
+    "value_unavailable": "Der Wert lässt sich hier nicht wählen.",
+    "recipient_unavailable": "Die Person darf das nicht sehen, worum es geht.",
+    "webhook_paused": "Der Webhook ist angehalten oder darf hier nicht senden.",
+    "error": "Unerwarteter Fehler. Der Schritt ließ sich nicht ausführen.",
+    "task_unavailable": "Die Aufgabe ist nicht mehr da oder für dieses Konto nicht erreichbar.",
+    "unchanged": "Der Wert stand schon so da.",
+    "no_recipient": "Es gibt niemanden, den der Hinweis erreichen könnte.",
+    "object_unavailable": "Was ein früherer Schritt geliefert hat, ist nicht mehr da.",
+    "no_date": "Es gibt kein Datum, auf das der Lauf warten könnte.",
+    "too_many_steps": "Der Lauf hat mehr Schritte, als ein Lauf haben darf. Die Grenze stellt der Betreiber ein.",
+    "too_many_passes": "Die Liste ist länger, als eine Wiederholung haben darf. Die Grenze stellt der Betreiber ein.",
+    "table_unavailable": "Die Tabelle ist nicht mehr da, archiviert oder für dieses Konto nicht erreichbar.",
+    "search_too_slow": "Die Suche braucht Formeln, deren Berechnung zu lange dauert.",
+    "nothing_found": "Es gab keinen Eintrag, mit dem der Schritt arbeiten konnte."
+  },
+  "limits": {
+    "title": "Workflows",
+    "window": "Grenzen für Workflows",
+    "summary": "{steps, number} Schritte je Lauf",
+    "hint": "Die Grenzen stoppen einen Workflow, der zu viel tut: Sein Lauf endet und nennt den Grund. Sind an einem Ort zu viele Läufe gleichzeitig unterwegs, warten weitere, bis einer fertig ist. Eine neue Grenze gilt sofort.",
+    "steps": "Schritte je Lauf",
+    "passes": "Durchläufe je Wiederholung",
+    "runs": "Gleichzeitige Läufe je Ort",
+    "range": "{label}: 1 bis {max, number}.",
+    "whole": "Gib ganze Zahlen im erlaubten Bereich an.",
+    "saved": "Gespeichert.",
+    "forbidden": "Dafür fehlt dir die Berechtigung.",
+    "conflict": "Die Grenzen wurden inzwischen geändert. Gespeichert sind: {stored}. Erneutes Speichern ersetzt das.",
+    "save": "Speichern"
   }
 }

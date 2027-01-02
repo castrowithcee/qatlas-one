@@ -8,11 +8,12 @@ import {
   type EntryField,
 } from "@/lib/bases/entry";
 import { checkConditions } from "@/lib/bases/entry-filter";
+import { seesTargets } from "@/lib/bases/link-targets";
 import { hasOptions, holdsNoValue, isComputed } from "@/lib/fields/value";
 import {
   BASE_PLACEHOLDERS,
   type BaseAutomationAction,
-  type BaseAutomationTrigger,
+  type WorkflowBaseTrigger,
 } from "./base-rules";
 import {
   checkNewTask,
@@ -30,6 +31,7 @@ import { isId } from "./rules";
 
 /** Checks what somebody wants a rule of a base to be, with the rights of the acting account. */
 
+export const NO_VALUE = "The value is missing.";
 const NO_TABLE = "Not a table of this base.";
 const NO_FIELD = "Not a field of this table that a rule can use here.";
 
@@ -61,19 +63,25 @@ const isWatched = (field: EntryField) =>
 async function readTrigger(
   client: PoolClient,
   { placeId }: Place,
-  trigger: BaseAutomationTrigger,
+  trigger: WorkflowBaseTrigger,
 ): Promise<Checked<StoredTrigger>> {
-  const { type } = trigger;
   const fields = await loadFields(client, placeId, trigger.tableId);
   if (!fields) return { message: NO_TABLE };
   const stored = {
-    type,
+    type: trigger.type,
     tableId: trigger.tableId.toLowerCase(),
     field: null,
     comparison: null,
     value: null,
   };
-  if (type === "entry.created") return { ok: stored };
+  if (
+    trigger.type === "entry.created" ||
+    trigger.type === "entry.changed" ||
+    trigger.type === "entry.form_submitted"
+  ) {
+    return { ok: stored };
+  }
+  const { type } = trigger;
   const field = fieldIn(fields, trigger.fieldId);
   if (type === "entry.button_pressed") {
     return field?.type === "button"
@@ -97,7 +105,7 @@ async function readTrigger(
       ? { ok: { ...stored, field: field.id } }
       : { message: `'${comparison}' needs a value.` };
   }
-  if (isList(field) || isMoment(as.type)) {
+  if (isMoment(as.type)) {
     return { message: "A change of this field cannot be limited to a value." };
   }
   const checked = checkConditions(
@@ -105,16 +113,24 @@ async function readTrigger(
     fields,
     await loadOptionIds(client, fields, [field.id]),
   );
-  return checked.status === "ok"
-    ? {
-        ok: {
-          ...stored,
-          field: field.id,
-          comparison,
-          value: JSON.stringify(checked.conditions[0]!.values[0]),
-        },
-      }
-    : { message: checked.message };
+  if (checked.status !== "ok") return { message: checked.message };
+  const value = checked.conditions[0]!.values[0]!;
+  // Otherwise the workflow would tell when something is linked that the account does not see.
+  if (
+    field.type === "link" &&
+    value !== null &&
+    !(await seesTargets(client, field.id, [value as string]))
+  ) {
+    return { message: "Only what the field can link to and you can see." };
+  }
+  return {
+    ok: {
+      ...stored,
+      field: field.id,
+      comparison,
+      value: JSON.stringify(value),
+    },
+  };
 }
 
 async function readAction(
@@ -135,13 +151,35 @@ async function readAction(
       ? { ok: { type, accountId: accountId.toLowerCase() } }
       : { message: "Only an account that sees this base." };
   }
-  const { fields } = await loadShape(client, tableId);
-  const field = fieldIn(fields, action.fieldId);
   if (action.type === "notify") {
+    const { fields } = await loadShape(client, tableId);
+    const field = fieldIn(fields, action.fieldId);
     return field?.type === "person"
       ? { ok: { type: action.type, fieldId: field.id } }
       : { message: "Not a field with a person." };
   }
+  const checked = await checkNewEntryValue(
+    client,
+    place.workspaceId,
+    tableId,
+    action.fieldId,
+    action.value,
+  );
+  return "message" in checked
+    ? checked
+    : { ok: { type: action.type, ...checked.ok } };
+}
+
+/** A field of the table and what it is set to, both in their normal form. */
+export async function checkNewEntryValue(
+  client: PoolClient,
+  workspaceId: string,
+  tableId: string,
+  fieldId: string,
+  value: unknown,
+): Promise<Checked<{ fieldId: string; value: unknown }>> {
+  const { fields } = await loadShape(client, tableId);
+  const field = fieldIn(fields, fieldId);
   if (
     !field ||
     isComputed(field.type) ||
@@ -150,25 +188,23 @@ async function readAction(
   ) {
     return { message: "Not a field of this table that a rule can set." };
   }
-  if (action.value === undefined) return { message: "The value is missing." };
+  if (value === undefined) return { message: NO_VALUE };
   const checked = await checkNewValue(
     client,
-    place.workspaceId,
+    workspaceId,
     tableId,
     field.id,
-    action.value,
+    value,
   );
   return checked.ok
-    ? {
-        ok: { type: action.type, fieldId: field.id, value: checked.value },
-      }
+    ? { ok: { fieldId: field.id, value: checked.value } }
     : { message: checked.message };
 }
 
 export const checkBaseTrigger = async (
   client: PoolClient,
   place: Place,
-  trigger: BaseAutomationTrigger,
+  trigger: WorkflowBaseTrigger,
 ) => toResult("trigger", await readTrigger(client, place, trigger));
 
 /** The table is the one of the trigger. */

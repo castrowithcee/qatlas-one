@@ -108,7 +108,10 @@ test("finds an icon by a German word and shows it wherever the project is named"
     .getByRole("combobox", { name: "Alles durchsuchen" })
     .fill(project.name);
   await hasIcon(
-    found.getByRole("option").filter({ hasText: project.name }).first(),
+    found
+      .getByRole("option")
+      .filter({ hasText: project.name, has: page.locator("[data-hit]") })
+      .first(),
     "wine",
   );
   await page.keyboard.press("Escape");

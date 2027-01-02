@@ -8,6 +8,10 @@ import {
   streamLimitsSchema,
 } from "@/lib/sync/stream-limits";
 import { allowedNetworksSchema } from "@/lib/webhooks/address";
+import {
+  DEFAULT_WORKFLOW_LIMITS,
+  workflowLimitsSchema,
+} from "@/lib/workflows/limits";
 import { trashDaysSchema, type TrashDays } from "@/lib/workspaces/trash-days";
 
 const signInKeysSchema = z
@@ -55,6 +59,10 @@ export const INSTANCE_SETTINGS = {
   "api.limits": {
     schema: limitValuesSchema,
     fallback: DEFAULT_LIMIT_VALUES,
+  },
+  "workflows.limits": {
+    schema: workflowLimitsSchema,
+    fallback: DEFAULT_WORKFLOW_LIMITS,
   },
   // The keys of a widget of Cloudflare Turnstile for the sign-in of Qatlas One itself, see sign-in-keys.ts. The secret is
   // encrypted, and nothing but that file and src/lib/auth/sign-in-protection.ts reads the value.

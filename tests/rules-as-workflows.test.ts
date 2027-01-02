@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WORKFLOW_DIRECTORY } from "@/lib/workflows/areas";
-import { checkForPublishing } from "@/lib/workflows/publishing";
+import { checkWorkflow } from "@/lib/workflows/check";
 import { readWorkflow, type Workflow } from "@/lib/workflows/schema";
 import {
   BASE_ACTIONS,
@@ -52,9 +52,24 @@ describe("a rule as a workflow", () => {
       expect(read, JSON.stringify(rule)).toEqual({ ok: true, workflow });
       expect(ruleOfWorkflow(workflow)).toEqual(rule);
       expect(
-        checkForPublishing(workflow, place).map(({ code }) => code),
+        checkWorkflow(workflow, place, WORKFLOW_DIRECTORY).map(
+          ({ code }) => code,
+        ),
         JSON.stringify(rule),
       ).toEqual(isHidden(rule) ? ["missing_setting"] : []);
+    }
+  });
+
+  it("is none when something else sets the workflow off", () => {
+    const like = workflowOfRule(BASE_RULES[0]!);
+    for (const type of ["entry.changed", "entry.form_submitted"]) {
+      const workflow = structuredClone(like);
+      Object.assign(workflow.steps[0]!, { type, settings: { tableId: A } });
+      expect(checkWorkflow(workflow, "base", WORKFLOW_DIRECTORY)).toEqual([]);
+      expect(checkWorkflow(workflow, "project", WORKFLOW_DIRECTORY)).toEqual([
+        expect.objectContaining({ code: "wrong_place" }),
+      ]);
+      expect(ruleOfWorkflow(workflow)).toBeNull();
     }
   });
 

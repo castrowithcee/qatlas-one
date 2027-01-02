@@ -138,7 +138,7 @@ const SETS_OFF = (workflow: string) =>
 
 /**
  * Writes what is given to a locked workflow. A change of what runs, or of whether it runs, makes it act for the acting
- * account, drops what still waits and, unless the same sets it off for the same account, leaves out dates from before.
+ * account, drops what has not begun yet and, unless the same sets it off for the same account, leaves out dates from before.
  * A name or draft changes nothing of that.
  */
 export async function updateWorkflow(
@@ -182,10 +182,15 @@ export async function updateWorkflow(
   }
 }
 
-const dropWaiting = (client: PoolClient, id: string, reason: string) =>
+/** A run that has begun goes on as it is after a change, but not once its workflow is off. */
+const dropWaiting = (
+  client: PoolClient,
+  id: string,
+  reason: "changed" | "paused",
+) =>
   client.query(
     `UPDATE automation_run SET status = 'canceled', reason = $2, finished_at = now()
-      WHERE automation_id = $1 AND status = 'waiting'`,
+      WHERE automation_id = $1 AND status = 'waiting' AND ($2 = 'paused' OR NOT is_begun)`,
     [id, reason],
   );
 

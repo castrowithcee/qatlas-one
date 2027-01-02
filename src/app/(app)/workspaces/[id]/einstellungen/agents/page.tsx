@@ -69,6 +69,7 @@ export default async function WorkspaceAgentsPage({
           id: place.id,
           name: place.name,
           role: place.roleName,
+          kind: place.kind,
           icon: KIND_ICONS[place.kind],
         })),
         tokens: (tokens.status === "ok" ? tokens.tokens : []).map((token) => {
