@@ -18,7 +18,7 @@ import { listNewPlaceGroups } from "@/lib/groups";
 import { listProjectMilestones } from "@/lib/projects";
 import { listProjectViews } from "@/lib/views/projects";
 import { getWorkspaceBegin } from "@/lib/workspaces";
-import { currentActor, workspaceProjects } from "../../../own-workspaces";
+import { currentReader, workspaceProjects } from "../../../own-workspaces";
 import {
   loadProjectGroups,
   loadProjectSource,
@@ -59,7 +59,7 @@ export default async function ProjectsPage({
 }) {
   const { id } = await params;
   await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   // Without membership in the workspace the page does not exist for this account.
   const data = await workspaceProjects(id);
   const offered = actor && data && (await loadProjectSource(actor, id));

@@ -19,7 +19,7 @@ import { getInstanceAdminStatus } from "@/lib/auth/instance-admin";
 import { requireSession } from "@/lib/auth/page";
 import { listPlaceSymbols } from "@/lib/symbols";
 import {
-  currentActor,
+  currentReader,
   deletedWorkspaces,
   ownWorkspaces,
 } from "./own-workspaces";
@@ -35,16 +35,18 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const { user } = await requireSession();
-  const actor = await currentActor();
-  const [workspaces, deleted, symbols, { admin, totp }, choices, jar] =
-    await Promise.all([
-      ownWorkspaces(),
-      deletedWorkspaces(),
-      actor ? listPlaceSymbols(actor) : {},
-      getInstanceAdminStatus(user.id),
-      getFrameChoices(user.id),
-      cookies(),
-    ]);
+  const actor = await currentReader();
+  // Apart from the rest, which takes as many connections as one page should.
+  const [{ admin, totp }, choices, jar] = await Promise.all([
+    getInstanceAdminStatus(user.id),
+    getFrameChoices(user.id),
+    cookies(),
+  ]);
+  const [workspaces, deleted, symbols] = await Promise.all([
+    ownWorkspaces(),
+    deletedWorkspaces(),
+    actor ? listPlaceSymbols(actor) : {},
+  ]);
   return (
     <FrameMessages>
       <PublicMarksProvider

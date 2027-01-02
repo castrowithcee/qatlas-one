@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { toSearchParams } from "@/app/_ui/display-options";
 import { CleanupPage } from "@/app/_ui/files/cleanup-page";
 import { requireSession } from "@/lib/auth/page";
-import { currentActor } from "../../../../own-workspaces";
+import { currentReader } from "../../../../own-workspaces";
 
 export const metadata: Metadata = { title: "Aufräumen – Qatlas One" };
 
@@ -16,7 +16,7 @@ export default async function CleanupInWorkspacePage({
 }) {
   const { id } = await params;
   await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   if (!actor) notFound();
   return (
     <CleanupPage

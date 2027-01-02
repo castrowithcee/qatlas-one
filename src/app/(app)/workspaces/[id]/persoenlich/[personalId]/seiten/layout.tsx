@@ -14,7 +14,7 @@ export default async function PersonalPagesLayout({
   params: Promise<{ id: string; personalId: string }>;
 }) {
   const { id, personalId } = await params;
-  const { actor, personal } = await requirePersonal(id, personalId);
+  const { reader: actor, personal } = await requirePersonal(id, personalId);
   const [creation, first, jar] = await Promise.all([
     pageCreation(actor, "personal", personalId),
     topPages(actor, "personal", personalId),

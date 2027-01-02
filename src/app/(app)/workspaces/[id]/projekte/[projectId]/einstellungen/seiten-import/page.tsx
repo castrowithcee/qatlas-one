@@ -10,7 +10,7 @@ export default async function Page({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor } = await requireProject(id, projectId);
+  const { reader: actor } = await requireProject(id, projectId);
   return (
     <ImportArea
       actor={actor}

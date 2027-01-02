@@ -10,7 +10,7 @@ export default async function BoardsInPersonalPage({
   params: Promise<{ id: string; personalId: string }>;
 }) {
   const { id, personalId } = await params;
-  const { actor } = await requirePersonal(id, personalId);
+  const { reader: actor } = await requirePersonal(id, personalId);
   return (
     <PlaceBoards
       actor={actor}

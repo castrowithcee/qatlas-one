@@ -43,7 +43,7 @@ export default async function ImportJobPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, projectId, importId } = await params;
-  const { actor } = await requireProject(id, projectId);
+  const { reader: actor } = await requireProject(id, projectId);
   const job = await getImport(actor, importId);
   if (!job || job.projectId !== projectId) notFound();
   const query = await searchParams;

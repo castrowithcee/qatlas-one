@@ -19,7 +19,7 @@ export default async function BaseImportPage({
   searchParams: Promise<{ tabelle?: string | string[] }>;
 }) {
   const { id, baseId } = await params;
-  const { actor, base } = await requireBase(id, baseId);
+  const { reader: actor, base } = await requireBase(id, baseId);
   const result = await listBaseImports(actor, baseId, {
     limit: 50,
     after: null,

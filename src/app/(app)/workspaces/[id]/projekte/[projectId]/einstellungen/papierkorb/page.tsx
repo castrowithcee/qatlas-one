@@ -14,7 +14,7 @@ export default async function ProjectTrashPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor } = await requireProject(id, projectId);
+  const { reader: actor } = await requireProject(id, projectId);
   if (!(await hasProjectPermission(actor, projectId, "project.edit"))) {
     notFound();
   }

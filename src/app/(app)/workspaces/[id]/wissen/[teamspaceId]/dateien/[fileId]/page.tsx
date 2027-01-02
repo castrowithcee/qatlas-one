@@ -10,7 +10,7 @@ export default async function FileInTeamspacePage({
   params: Promise<{ id: string; teamspaceId: string; fileId: string }>;
 }) {
   const { id, teamspaceId, fileId } = await params;
-  const { actor, teamspace } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor, teamspace } = await requireTeamspace(id, teamspaceId);
   return (
     <FilePage
       actor={actor}

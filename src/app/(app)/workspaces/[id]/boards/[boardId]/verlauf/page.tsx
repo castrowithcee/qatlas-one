@@ -4,7 +4,7 @@ import { LiveBoards } from "@/app/_ui/boards/area/live-boards";
 import { BoardHistory } from "@/app/_ui/boards/board-history";
 import type { Query } from "@/app/_ui/history/items";
 import { requireSession } from "@/lib/auth/page";
-import { currentActor } from "../../../../../own-workspaces";
+import { currentReader } from "../../../../../own-workspaces";
 
 export const metadata: Metadata = { title: "Verlauf – Qatlas One" };
 
@@ -17,7 +17,7 @@ export default async function BoardHistoryInWorkspacePage({
 }) {
   const { id, boardId } = await params;
   await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   if (!actor) notFound();
   return (
     <LiveBoards accountId={actor.accountId} workspaceId={id}>

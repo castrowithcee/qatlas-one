@@ -4,7 +4,7 @@ import { trashActions } from "@/app/(app)/papierkorb/trash-actions";
 import { SearchView } from "@/app/_ui/search/search-view";
 import { requireSession } from "@/lib/auth/page";
 import { SEARCH_PATH } from "@/lib/auth/routes";
-import { currentActor } from "../own-workspaces";
+import { currentReader } from "../own-workspaces";
 import { toSearchParams } from "@/app/_ui/display-options";
 import { moreHitsAction } from "./actions";
 import { loadHits } from "./data";
@@ -17,7 +17,7 @@ export default async function SearchPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   if (!actor) notFound();
   const { state, counts, ...found } = await loadHits(
     actor,

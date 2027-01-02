@@ -13,7 +13,7 @@ export default async function FolderInProjectPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, projectId, folderId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { reader: actor, project } = await requireProject(id, projectId);
   return (
     <FolderPage
       actor={actor}

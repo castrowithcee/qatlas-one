@@ -53,7 +53,7 @@ export default async function BaseAppsPage({
   searchParams: Promise<{ [AFTER]?: string | string[] }>;
 }) {
   const { id, baseId } = await params;
-  const { actor, base, canManage } = await requireBase(id, baseId);
+  const { reader: actor, base, canManage } = await requireBase(id, baseId);
   const canBuild = canManage && !base.archived;
   const after = cursorOf((await searchParams)[AFTER]);
   const page = await listBaseAppsWithUse(actor, baseId, {

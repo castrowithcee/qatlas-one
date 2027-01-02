@@ -1,4 +1,5 @@
 import { LinkSection } from "@/app/_ui/link-section";
+import { LINKED_TO_TASK } from "@/app/_ui/linked-data";
 import type { TaskContext } from "./context";
 
 export function LinksSection({ actor, workspaceId, task }: TaskContext) {
@@ -9,7 +10,7 @@ export function LinksSection({ actor, workspaceId, task }: TaskContext) {
       kind="task"
       id={task.id}
       title="Verknüpfte Inhalte"
-      only={["page", "board"]}
+      only={LINKED_TO_TASK}
       addKinds={["page", "board"]}
     />
   );

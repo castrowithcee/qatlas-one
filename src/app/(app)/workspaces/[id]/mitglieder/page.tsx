@@ -15,7 +15,7 @@ import {
 } from "@/app/_ui/people-list";
 import { MorePeople, PeopleListSearch } from "@/app/_ui/people-list-search";
 import { listGroups } from "@/lib/groups";
-import { currentActor } from "../../../own-workspaces";
+import { currentReader } from "../../../own-workspaces";
 import { accessCount } from "../zugriffe/view";
 import { InviteButton, MemberTable } from "./member-forms";
 
@@ -65,7 +65,7 @@ export default async function MembersPage({
       : result.invitations.filter(({ email }) =>
           email.includes(query.text.toLowerCase()),
         );
-  const actor = await currentActor();
+  const actor = await currentReader();
   const inspections = actor && (await loadInspections(actor, id));
   const access =
     actor &&

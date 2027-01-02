@@ -15,7 +15,7 @@ export default async function ProjectAccessPage({
   searchParams: SearchParams;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireWholeProject(id, projectId);
+  const { reader: actor, project } = await requireWholeProject(id, projectId);
   return (
     <PlaceAccess
       searchParams={searchParams}

@@ -40,7 +40,7 @@ export default async function ProjectSettingsPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireWholeProject(id, projectId);
+  const { reader: actor, project } = await requireWholeProject(id, projectId);
   const written = targetsInTexts([project.description]).filter(
     ({ kind }) => kind === "short_id",
   );

@@ -13,7 +13,7 @@ export default async function CleanupInProjectPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { reader: actor, project } = await requireProject(id, projectId);
   return (
     <CleanupPage
       actor={actor}

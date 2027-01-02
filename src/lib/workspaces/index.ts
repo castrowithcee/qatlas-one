@@ -1,8 +1,4 @@
-import {
-  checkInstanceAdmin,
-  getSessionFor,
-  type InstanceAdminCheck,
-} from "@/lib/auth/access";
+import { checkInstanceAdmin, type InstanceAdminCheck } from "@/lib/auth/access";
 import { normalizeEmail } from "@/lib/auth/email";
 import { accountActor, type Actor } from "@/lib/auth/actor";
 import type { PoolClient } from "pg";
@@ -117,17 +113,12 @@ async function selectOwnWorkspaces(
 }
 
 /**
- * The workspaces the signed-in account is a member of. Filters by membership explicitly:
+ * The workspaces the acting account is a member of. Filters by membership explicitly:
  * an instance admin may read every workspace row, but this list is not the administration.
  */
-export async function listOwnWorkspaces(
-  headers: Headers,
-): Promise<OwnWorkspace[]> {
-  const session = await getSessionFor(headers);
-  if (!session) return [];
-  const accountId = session.user.id;
-  return withActingAccount(accountActor(accountId), async (client) => {
-    const rows = await selectOwnWorkspaces(client, accountId, null, null);
+export function listOwnWorkspaces(actor: Actor): Promise<OwnWorkspace[]> {
+  return withActingAccount(actor, async (client) => {
+    const rows = await selectOwnWorkspaces(client, actor.accountId, null, null);
     return rows.map(({ id, name, canManageMembers }) => ({
       id,
       name,

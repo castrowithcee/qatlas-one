@@ -22,7 +22,7 @@ import { listTeamspaceUse } from "@/lib/pages";
 import { listSharedWithMe } from "@/lib/shares";
 import { getWorkspaceTeamspaces } from "@/lib/teamspaces";
 import {
-  currentActor,
+  currentReader,
   ownWorkspaces,
   workspaceTeamspaces,
 } from "../../../own-workspaces";
@@ -42,7 +42,7 @@ export default async function TeamspacesPage({
   const { id } = await params;
   await requireSession();
   const archived = (await searchParams).ansicht === "archiv";
-  const actor = await currentActor();
+  const actor = await currentReader();
   // Without membership in the workspace the page does not exist for this account.
   const [data, used, workspaces, shared, apps] = await Promise.all([
     actor && archived

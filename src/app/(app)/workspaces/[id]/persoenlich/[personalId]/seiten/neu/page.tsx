@@ -9,7 +9,7 @@ export default async function NewPageInPersonalAreaPage({
   searchParams: Promise<{ unter?: string | string[] }>;
 }) {
   const { id, personalId } = await params;
-  const { actor, personal } = await requirePersonal(id, personalId);
+  const { reader: actor, personal } = await requirePersonal(id, personalId);
   return leaveNewPageAddress({
     actor,
     workspaceId: id,

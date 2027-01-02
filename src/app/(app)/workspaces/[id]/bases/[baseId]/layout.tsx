@@ -44,10 +44,12 @@ export default async function BaseLayout({
   params: Promise<{ id: string; baseId: string }>;
 }) {
   const { id, baseId } = await params;
-  const { actor, base, canManage, takesChanges } = await requireBase(
-    id,
-    baseId,
-  );
+  const {
+    reader: actor,
+    base,
+    canManage,
+    takesChanges,
+  } = await requireBase(id, baseId);
   const may = (permission: "project.edit" | "project.history") =>
     hasPlacePermission("base", actor, baseId, permission);
   const [seesHistory, mayEdit, protection] = await Promise.all([

@@ -13,7 +13,7 @@ export default async function CleanupInPersonalPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, personalId } = await params;
-  const { actor, personal } = await requirePersonal(id, personalId);
+  const { reader: actor, personal } = await requirePersonal(id, personalId);
   return (
     <CleanupPage
       actor={actor}

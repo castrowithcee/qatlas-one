@@ -11,7 +11,7 @@ export default async function BaseExportPage({
   params: Promise<{ id: string; baseId: string }>;
 }) {
   const { id, baseId } = await params;
-  const { actor } = await requireBase(id, baseId);
+  const { reader: actor } = await requireBase(id, baseId);
   return (
     <PlaceExport
       place={{ kind: "base", id: baseId }}

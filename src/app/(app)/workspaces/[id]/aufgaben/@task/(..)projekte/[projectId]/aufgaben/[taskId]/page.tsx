@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { pageAction } from "@/app/_ui/page-actions";
+import { currentReader } from "@/app/(app)/own-workspaces";
 import { requireSession } from "@/lib/auth/page";
 import {
   addMyTaskAction,
@@ -26,10 +27,7 @@ import {
 import { dayTasksAction } from "../../../../../../projekte/[projectId]/kalender/day-actions";
 import { OpenTask } from "../../../../../../projekte/[projectId]/aufgaben/detail/open-task";
 import { isTaskId } from "../../../../../../projekte/[projectId]/aufgaben/detail/task-id";
-import {
-  readProject,
-  sessionActor,
-} from "../../../../../../projekte/[projectId]/project";
+import { readProjectHead } from "../../../../../../projekte/[projectId]/project";
 
 export const metadata: Metadata = { title: "Aufgabe – Qatlas One" };
 
@@ -65,8 +63,8 @@ export default async function MyTaskInPane({
   // Such as aufgaben/neu: LiveTasks loads it as a whole page.
   if (!isTaskId(taskId)) return null;
   await requireSession();
-  const actor = await sessionActor();
-  const project = actor && (await readProject(actor, projectId));
+  const actor = await currentReader();
+  const project = actor && (await readProjectHead(actor, projectId));
   // Not 404, which would take the whole page away.
   if (project?.workspaceId !== id) return <LostTask projectId={projectId} />;
   return <OpenTask {...address} isOver />;

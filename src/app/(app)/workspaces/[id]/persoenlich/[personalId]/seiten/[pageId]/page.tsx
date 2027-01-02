@@ -10,7 +10,7 @@ export default async function PageInPersonalAreaPage({
   params: Promise<{ id: string; personalId: string; pageId: string }>;
 }) {
   const { id, personalId, pageId } = await params;
-  const { actor, personal } = await requirePersonal(id, personalId);
+  const { reader: actor, personal } = await requirePersonal(id, personalId);
   return (
     <PlacePage
       actor={actor}

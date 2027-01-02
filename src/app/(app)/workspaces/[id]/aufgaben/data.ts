@@ -25,6 +25,7 @@ import {
   type ListGroup,
   type ListTask,
 } from "../projekte/[projectId]/aufgaben/list-data";
+import { withHierarchy } from "../projekte/[projectId]/aufgaben/hierarchy-data";
 import {
   projectIdOf,
   type TaskPlace,
@@ -53,8 +54,11 @@ export const projectLabel = ({
 
 /** What "Meine Aufgaben" offers the actor; null when it is no member of the workspace. */
 export const loadMyTasks = cache(async (actor: Actor, workspaceId: string) => {
-  const setup = await getMyTaskSetup(actor, workspaceId);
-  const data = setup && (await getWorkspaceCatalogs(actor, workspaceId));
+  const [setup, data, moveProjects] = await Promise.all([
+    getMyTaskSetup(actor, workspaceId),
+    getWorkspaceCatalogs(actor, workspaceId),
+    listMoveProjects(actor, workspaceId),
+  ]);
   if (!setup || !data) return null;
   const [first, ...others] = data.catalogs.statuses;
   // Only the filter names the lists, and only when there are several.
@@ -82,6 +86,7 @@ export const loadMyTasks = cache(async (actor: Actor, workspaceId: string) => {
     })),
     fields: setup.fields,
   };
+  const known = new Map(setup.projects.map((project) => [project.id, project]));
   const place: TaskPlace = {
     workspaceId,
     path: myTasksPath(workspaceId),
@@ -92,8 +97,8 @@ export const loadMyTasks = cache(async (actor: Actor, workspaceId: string) => {
         { canEdit, members: [], fieldIds },
       ]),
     ),
-    moveProjects: (await listMoveProjects(actor, workspaceId)).map((target) => {
-      const own = setup.projects.find(({ id }) => id === target.id);
+    moveProjects: moveProjects.map((target) => {
+      const own = known.get(target.id);
       return own ? { ...target, name: projectLabel(own) } : target;
     }),
   };
@@ -216,19 +221,20 @@ export async function loadMyTaskGroups(
       };
     },
   );
-  return (
-    loaded && {
-      groups: extra.includes("type")
-        ? await withTypeLists(actor, loaded)
-        : loaded,
-      source: await withTaskPeople(
-        actor,
-        workspaceId,
-        named,
-        loaded.flatMap(({ tasks }) => tasks),
-      ),
-    }
-  );
+  if (!loaded) return null;
+  const [shown, known] = await Promise.all([
+    extra.includes("type")
+      ? withTypeLists(actor, loaded)
+      : // The links only prefer this project, so any one reads all of them at once.
+        withHierarchy(actor, projects[0]?.id ?? "", options, loaded),
+    withTaskPeople(
+      actor,
+      workspaceId,
+      named,
+      loaded.flatMap(({ tasks }) => tasks),
+    ),
+  ]);
+  return { groups: shown, source: known };
 }
 
 /** The place for a view of these groups: only their projects. */
@@ -247,13 +253,4 @@ export function placeOf(
       [...shown].map((id) => [id, place.projects[id]!]),
     ),
   };
-}
-
-/** Whether any task of the workspace is assigned to the actor, whatever its status. */
-export async function hasTasks(actor: Actor, workspaceId: string) {
-  const counted = await countWorkspaceTaskGroups(actor, workspaceId, {
-    filter: { assignee: ["me"] },
-    groupBy: "priority",
-  });
-  return counted.status === "ok" && counted.groups.length > 0;
 }

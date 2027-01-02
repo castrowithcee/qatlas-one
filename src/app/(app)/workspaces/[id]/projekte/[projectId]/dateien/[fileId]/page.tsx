@@ -10,7 +10,7 @@ export default async function FileInProjectPage({
   params: Promise<{ id: string; projectId: string; fileId: string }>;
 }) {
   const { id, projectId, fileId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { reader: actor, project } = await requireProject(id, projectId);
   return (
     <FilePage
       actor={actor}

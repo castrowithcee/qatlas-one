@@ -14,7 +14,7 @@ export default async function DocumentationLayout({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { reader: actor, project } = await requireProject(id, projectId);
   const [creation, first, jar] = await Promise.all([
     pageCreation(actor, "project", projectId),
     topPages(actor, "project", projectId),

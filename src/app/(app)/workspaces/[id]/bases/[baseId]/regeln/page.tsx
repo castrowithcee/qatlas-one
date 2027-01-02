@@ -14,10 +14,12 @@ export default async function BaseRulesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, baseId } = await params;
-  const { session, actor, takesChanges, tables } = await requireBaseTables(
-    id,
-    baseId,
-  );
+  const {
+    session,
+    reader: actor,
+    takesChanges,
+    tables,
+  } = await requireBaseTables(id, baseId);
   const data = await loadRules(actor, id, baseId, tables);
   if (data === "not_found") notFound();
   const { tabelle, knopf } = await searchParams;

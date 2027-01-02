@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { preloadLinked } from "@/app/_ui/linked-data";
 import { ShortIdProject } from "@/app/_ui/short-id";
 import { getTrashedTask } from "@/lib/tasks";
 import { requireProject } from "../../project";
@@ -23,7 +24,9 @@ export async function OpenTask({
   isOver?: boolean;
 }) {
   const { reader: actor, project } = await requireProject(id, projectId);
-  const data = await loadTaskForm(actor, id, projectId, taskId);
+  const loading = loadTaskForm(actor, id, projectId, taskId);
+  preloadLinked(actor, "task", taskId);
+  const data = await loading;
   const task = data?.task;
   const place = { accountId: actor.accountId, projectId, taskId };
   if (!task) {

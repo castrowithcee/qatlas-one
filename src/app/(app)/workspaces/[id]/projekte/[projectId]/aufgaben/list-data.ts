@@ -26,6 +26,7 @@ import {
   type TaskGrouping,
 } from "@/lib/tasks";
 import { readTaskFields } from "../project";
+import { withHierarchy } from "./hierarchy-data";
 import {
   filterGroups,
   groupingOf,
@@ -338,19 +339,19 @@ export async function loadTaskGroups(
         : null;
     },
   );
-  return (
-    loaded && {
-      groups: extra.includes("type")
-        ? await withTypeLists(actor, loaded)
-        : loaded,
-      source: await withTaskPeople(
-        actor,
-        workspaceId,
-        named,
-        loaded.flatMap(({ tasks }) => tasks),
-      ),
-    }
-  );
+  if (!loaded) return null;
+  const [shown, known] = await Promise.all([
+    extra.includes("type")
+      ? withTypeLists(actor, loaded)
+      : withHierarchy(actor, projectId, options, loaded),
+    withTaskPeople(
+      actor,
+      workspaceId,
+      named,
+      loaded.flatMap(({ tasks }) => tasks),
+    ),
+  ]);
+  return { groups: shown, source: known };
 }
 
 export const LIST_FIELDS = [

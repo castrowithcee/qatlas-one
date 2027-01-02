@@ -12,7 +12,7 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, teamspaceId, importId } = await params;
-  const { actor } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor } = await requireTeamspace(id, teamspaceId);
   return (
     <ImportJob
       actor={actor}

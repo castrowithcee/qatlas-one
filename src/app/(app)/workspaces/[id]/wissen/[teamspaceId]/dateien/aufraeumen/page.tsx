@@ -13,7 +13,7 @@ export default async function CleanupInTeamspacePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, teamspaceId } = await params;
-  const { actor, teamspace } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor, teamspace } = await requireTeamspace(id, teamspaceId);
   return (
     <CleanupPage
       actor={actor}

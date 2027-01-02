@@ -13,7 +13,7 @@ export default async function PageHistoryInTeamspacePage({
   searchParams: Promise<Query>;
 }) {
   const { id, teamspaceId, pageId } = await params;
-  const { actor, teamspace } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor, teamspace } = await requireTeamspace(id, teamspaceId);
   return (
     <PlacePageHistory
       actor={actor}

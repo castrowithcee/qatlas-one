@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { LiveBoards } from "@/app/_ui/boards/area/live-boards";
 import { BoardPage } from "@/app/_ui/boards/board-page";
 import { requireSession } from "@/lib/auth/page";
-import { currentActor } from "../../../../own-workspaces";
+import { currentReader } from "../../../../own-workspaces";
 
 export const metadata: Metadata = { title: "Board – Qatlas One" };
 
@@ -14,7 +14,7 @@ export default async function BoardInWorkspacePage({
 }) {
   const { id, boardId } = await params;
   await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   if (!actor) notFound();
   return (
     <LiveBoards accountId={actor.accountId} workspaceId={id}>

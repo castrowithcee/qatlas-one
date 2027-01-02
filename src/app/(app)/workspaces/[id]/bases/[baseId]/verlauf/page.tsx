@@ -27,7 +27,11 @@ export default async function BaseHistoryPage({
   searchParams: Promise<Query>;
 }) {
   const { id, baseId } = await params;
-  const { actor, takesChanges, tables } = await requireBaseTables(id, baseId);
+  const {
+    reader: actor,
+    takesChanges,
+    tables,
+  } = await requireBaseTables(id, baseId);
   const asked = askedFilter(await searchParams);
   const [lines, choices, people, undos, mayEdit] = await Promise.all([
     listBaseHistory(actor, baseId, {

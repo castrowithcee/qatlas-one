@@ -32,7 +32,7 @@ export default async function ProjectFieldsPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireWholeProject(id, projectId);
+  const { reader: actor, project } = await requireWholeProject(id, projectId);
   const [canManage, canEdit, catalog, bindable, people, ...lists] =
     await Promise.all([
       hasProjectPermission(actor, projectId, "project.manage"),

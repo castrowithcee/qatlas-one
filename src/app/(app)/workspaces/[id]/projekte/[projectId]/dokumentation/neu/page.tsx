@@ -9,7 +9,7 @@ export default async function NewPageInProjectPage({
   searchParams: Promise<{ unter?: string | string[] }>;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { reader: actor, project } = await requireProject(id, projectId);
   return leaveNewPageAddress({
     actor,
     workspaceId: id,

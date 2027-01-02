@@ -12,7 +12,7 @@ export default async function ProjectInstructionsPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor } = await requireProject(id, projectId);
+  const { reader: actor } = await requireProject(id, projectId);
   const view = await loadInstructions(actor, {
     kind: "project",
     id: projectId,

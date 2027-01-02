@@ -11,7 +11,7 @@ import {
   type WorkspaceBase,
 } from "@/lib/bases";
 import {
-  hasWorkspacePermission,
+  heldWorkspacePermissions,
   type WorkspacePermission,
 } from "@/lib/permissions";
 import { listPersonal } from "@/lib/personal";
@@ -25,13 +25,16 @@ import { listDeletedWorkspaces, listOwnWorkspaces } from "@/lib/workspaces";
 
 export const currentActor = cache(async () => getSessionActor(await headers()));
 
-/** The same for everything that is read here, see pageReader. */
-const currentReader = async () => {
+/** The same for everything that a page reads, see pageReader. */
+export const currentReader = async () => {
   const actor = await currentActor();
   return actor && pageReader(actor);
 };
 
-const listedWorkspaces = cache(async () => listOwnWorkspaces(await headers()));
+const listedWorkspaces = cache(async () => {
+  const actor = await currentReader();
+  return actor ? listOwnWorkspaces(actor) : [];
+});
 
 /** Its name and whether the account manages its members. Null without a membership. */
 export const ownWorkspace = async (workspaceId: string) =>
@@ -98,13 +101,22 @@ export const deletedWorkspaces = cache(async (): Promise<DeletedPlace[]> => {
   );
 });
 
+const FRAME_PERMISSIONS: WorkspacePermission[] = [
+  "workspace_settings.manage",
+  "workspace_catalog.manage",
+  "groups.manage",
+  "roles.manage",
+  "usage.view",
+  "audit.view",
+  "places.manage",
+  "personal.inspect",
+];
+
 export const ownWorkspaces = cache(async () => {
   const workspaces = await listedWorkspaces();
   const actor = await currentReader();
   const all = await Promise.all(
     workspaces.map(async (workspace) => {
-      const may = (permission: WorkspacePermission) =>
-        actor ? hasWorkspacePermission(actor, workspace.id, permission) : false;
       const [
         data,
         knowledge,
@@ -112,14 +124,7 @@ export const ownWorkspaces = cache(async () => {
         personal,
         shared,
         apps,
-        canManageSettings,
-        canManageCatalogs,
-        canManageGroups,
-        canManageRoles,
-        canViewUsage,
-        canViewAudit,
-        canRename,
-        canInspect,
+        held,
         usesTemplates,
         inPersonal,
         personalBases,
@@ -133,14 +138,8 @@ export const ownWorkspaces = cache(async () => {
           listSharedWithMe(actor, workspace.id, { limit: 1, after: null }),
         actor &&
           listGrantedApps(actor, workspace.id, { limit: 1, after: null }),
-        may("workspace_settings.manage"),
-        may("workspace_catalog.manage"),
-        may("groups.manage"),
-        may("roles.manage"),
-        may("usage.view"),
-        may("audit.view"),
-        may("places.manage"),
-        may("personal.inspect"),
+        actor &&
+          heldWorkspacePermissions(actor, workspace.id, FRAME_PERMISSIONS),
         actor ? seesTemplates(actor, workspace.id) : false,
         ownProjects(workspace.id),
         ownBases(workspace.id),
@@ -148,6 +147,8 @@ export const ownWorkspaces = cache(async () => {
       ]);
       // Null: the membership ended between the two reads.
       if (!data) return [];
+      const may = (permission: WorkspacePermission) =>
+        !!held?.includes(permission);
       const basesInAreas = [
         ...(personalBases?.own ?? []),
         ...(personalBases?.shared ?? []),
@@ -163,14 +164,14 @@ export const ownWorkspaces = cache(async () => {
           canCreate: data.canCreate,
           canCreateTeamspace: knowledge?.canCreate ?? false,
           canCreateBase: bases?.canCreate ?? false,
-          canManageSettings,
-          canManageCatalogs,
-          canManageGroups,
-          canManageRoles,
-          canViewUsage,
-          canViewAudit,
-          canRename,
-          canInspect,
+          canManageSettings: may("workspace_settings.manage"),
+          canManageCatalogs: may("workspace_catalog.manage"),
+          canManageGroups: may("groups.manage"),
+          canManageRoles: may("roles.manage"),
+          canViewUsage: may("usage.view"),
+          canViewAudit: may("audit.view"),
+          canRename: may("places.manage"),
+          canInspect: may("personal.inspect"),
           seesTemplates: usesTemplates,
           hasPersonal:
             (!!personal && (personal.canOpen || personal.areas.length > 0)) ||

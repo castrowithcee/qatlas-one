@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/app/_ui/page-header";
 import { SearchView } from "@/app/_ui/search/search-view";
 import { requireSession } from "@/lib/auth/page";
 import { TRASH_PATH } from "@/lib/auth/routes";
 import { listOwnWorkspaces } from "@/lib/workspaces";
-import { currentActor } from "../own-workspaces";
+import { currentReader } from "../own-workspaces";
 import { fieldTrashPage } from "../workspaces/[id]/felder/field-trash-data";
 import { FieldTrashList } from "../workspaces/[id]/felder/field-trash-list";
 import { loadHits } from "../suche/data";
@@ -22,7 +21,7 @@ export default async function TrashPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   if (!actor) notFound();
   const { state, counts, ...found } = await loadHits(
     actor,
@@ -32,7 +31,7 @@ export default async function TrashPage({
   );
   // Fields are no hits of the search, so they stand below it, per workspace.
   const fields = await Promise.all(
-    (await listOwnWorkspaces(await headers())).map(async ({ id, name }) => ({
+    (await listOwnWorkspaces(actor)).map(async ({ id, name }) => ({
       id,
       name,
       first: await fieldTrashPage(actor, id, null, null),

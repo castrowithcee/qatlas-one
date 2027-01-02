@@ -12,7 +12,7 @@ export default async function ProjectChatPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { session, actor } = await requireProject(id, projectId);
+  const { session, reader: actor } = await requireProject(id, projectId);
   const chat = await getPlaceChat(actor, { kind: "project", id: projectId });
   const { user } = session;
   return (

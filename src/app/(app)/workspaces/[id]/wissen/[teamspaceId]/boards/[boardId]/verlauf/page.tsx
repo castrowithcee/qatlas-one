@@ -13,7 +13,7 @@ export default async function BoardHistoryInTeamspacePage({
   searchParams: Promise<Query>;
 }) {
   const { id, teamspaceId, boardId } = await params;
-  const { actor } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor } = await requireTeamspace(id, teamspaceId);
   return (
     <BoardHistory
       actor={actor}

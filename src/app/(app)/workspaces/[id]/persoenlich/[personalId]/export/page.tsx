@@ -12,7 +12,7 @@ export default async function PersonalExportPage({
   params: Promise<{ id: string; personalId: string }>;
 }) {
   const { id, personalId } = await params;
-  const { actor, personal } = await requirePersonal(id, personalId);
+  const { reader: actor, personal } = await requirePersonal(id, personalId);
   // Only the owner: an invitation reads the area but does not take it away.
   if (!personal.own) notFound();
   return (

@@ -10,7 +10,7 @@ export default async function BoardInTeamspacePage({
   params: Promise<{ id: string; teamspaceId: string; boardId: string }>;
 }) {
   const { id, teamspaceId, boardId } = await params;
-  const { actor } = await requireTeamspace(id, teamspaceId);
+  const { reader: actor } = await requireTeamspace(id, teamspaceId);
   return (
     <BoardPage
       actor={actor}

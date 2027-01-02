@@ -10,7 +10,7 @@ import {
 import { getTimeZone } from "@/lib/accounts/time-zone";
 import { projectPath } from "@/lib/auth/routes";
 import { listMoveProjects } from "@/lib/tasks";
-import { withParentLinks, withSubtasksBelow } from "./aufgaben/hierarchy-data";
+import { withSubtasksBelow } from "./aufgaben/hierarchy-data";
 import {
   loadTaskGroups,
   loadViewSource,
@@ -121,7 +121,7 @@ export default async function ProjectPage({
           {...shared}
           {...await placeOf(groups, { group: options.columns })}
           source={shown.source}
-          groups={await withParentLinks(actor, projectId, groups)}
+          groups={groups}
           sections={sections}
         />
       </>
@@ -232,7 +232,7 @@ export default async function ProjectPage({
         {...shared}
         {...await placeOf(groups)}
         source={shown.source}
-        groups={await withSubtasksBelow(actor, projectId, groups)}
+        groups={groups}
         sections={sections}
       />
     </>

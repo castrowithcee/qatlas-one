@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FilePage } from "@/app/_ui/files/file-page";
 import { requireSession } from "@/lib/auth/page";
-import { currentActor } from "../../../../own-workspaces";
+import { currentReader } from "../../../../own-workspaces";
 
 export const metadata: Metadata = { title: "Datei – Qatlas One" };
 
@@ -13,7 +13,7 @@ export default async function FileInWorkspacePage({
 }) {
   const { id, fileId } = await params;
   await requireSession();
-  const actor = await currentActor();
+  const actor = await currentReader();
   if (!actor) notFound();
   return (
     <FilePage actor={actor} workspaceId={id} place={null} fileId={fileId} />

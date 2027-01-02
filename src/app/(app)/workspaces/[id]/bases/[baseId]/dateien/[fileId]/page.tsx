@@ -10,7 +10,7 @@ export default async function FileInBasePage({
   params: Promise<{ id: string; baseId: string; fileId: string }>;
 }) {
   const { id, baseId, fileId } = await params;
-  const { actor, base } = await requireBase(id, baseId);
+  const { reader: actor, base } = await requireBase(id, baseId);
   return (
     <FilePage
       actor={actor}

@@ -17,18 +17,16 @@ export const readTaskFields = cache((actor: Actor, projectId: string) =>
 );
 
 /**
- * 404 without access, and when the project belongs to another workspace than the address says. What a page only reads,
- * it reads as `reader`, see pageReader.
+ * 404 without access, and when the project belongs to another workspace than the address says. What a page reads, it
+ * reads as `reader`, see pageReader.
  */
 export async function requireProject(workspaceId: string, projectId: string) {
   const session = await requireSession();
   const actor = await sessionActor();
   const reader = actor && pageReader(actor);
   const project = reader && (await readProjectHead(reader, projectId));
-  if (!actor || !reader || !project || project.workspaceId !== workspaceId) {
-    notFound();
-  }
-  return { session, actor, reader, project };
+  if (!reader || !project || project.workspaceId !== workspaceId) notFound();
+  return { session, reader, project };
 }
 
 /** The same for a page that shows more of the project than its head. */
