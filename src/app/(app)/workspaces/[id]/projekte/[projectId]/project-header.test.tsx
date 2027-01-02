@@ -100,6 +100,7 @@ describe("the header of a project", () => {
     expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Dach",
+      "", // the search
     ]);
   });
 

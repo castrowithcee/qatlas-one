@@ -125,7 +125,11 @@ describe("the header of a teamspace", () => {
   it("offers the main action and what is behind the menu", () => {
     header(true);
     expect(screen.getByRole("heading", { name: "Vertrieb" })).toBeTruthy();
-    expect(links()).toEqual(["Zurück zum Wissen", "Wissen"]);
+    expect(links()).toEqual([
+      "Zurück zum Wissen",
+      "Wissen",
+      "In Vertrieb suchen",
+    ]);
     expect(screen.getByRole("button", { name: "Seite" })).toBeTruthy();
     expect(itemsOf(menu)).toEqual([...MANAGED, "Archivieren", "Löschen"]);
   });
@@ -133,7 +137,11 @@ describe("the header of a teamspace", () => {
   it("offers a reader no change", () => {
     header(false, true);
     expect(screen.queryByRole("button", { name: "Seite" })).toBeNull();
-    expect(links()).toEqual(["Zurück zum Wissen", "Wissen"]);
+    expect(links()).toEqual([
+      "Zurück zum Wissen",
+      "Wissen",
+      "In Vertrieb suchen",
+    ]);
     expect(itemsOf(menu)).toEqual(READ);
     expect(screen.getByText("Archiviert")).toBeTruthy();
   });
@@ -142,23 +150,32 @@ describe("the header of a teamspace", () => {
     shown.segments = ["einstellungen"];
     header(true);
     expect(screen.getByRole("heading", { name: "Vertrieb" })).toBeTruthy();
-    expect(links()).toEqual(["Zurück zu Vertrieb", "Wissen", "Vertrieb"]);
+    expect(links()).toEqual([
+      "Zurück zu Vertrieb",
+      "Wissen",
+      "Vertrieb",
+      "In Vertrieb suchen",
+    ]);
     cleanup();
     shown.segments = ["seiten", "s"];
     header(true);
     expect(screen.queryByRole("heading")).toBeNull();
-    expect(links()).toEqual(["Wissen", "Vertrieb"]);
+    expect(links()).toEqual(["Wissen", "Vertrieb", "In Vertrieb suchen"]);
   });
 
   it("leaves the main action to the files, and the heading to one of them", () => {
     shown.segments = ["dateien"];
     header(true);
     expect(screen.getByRole("heading", { name: "Vertrieb" })).toBeTruthy();
-    expect(links()).toEqual(["Zurück zum Wissen", "Wissen"]);
+    expect(links()).toEqual([
+      "Zurück zum Wissen",
+      "Wissen",
+      "In Vertrieb suchen",
+    ]);
     cleanup();
     shown.segments = ["dateien", "f"];
     header(true);
     expect(screen.queryByRole("heading")).toBeNull();
-    expect(links()).toEqual(["Wissen", "Vertrieb"]);
+    expect(links()).toEqual(["Wissen", "Vertrieb", "In Vertrieb suchen"]);
   });
 });

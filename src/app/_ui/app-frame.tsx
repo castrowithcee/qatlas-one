@@ -427,6 +427,8 @@ export function AppFrame({
           {quickSearch.Dialog && (
             <quickSearch.Dialog
               projectId={projectOfPath(pathname)}
+              scope={quickSearch.scope}
+              onScope={quickSearch.setScope}
               withWorkspace={workspaces.length > 1}
               onClose={quickSearch.close}
             />

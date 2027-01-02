@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { expect, hydrated, sql, test, type Member } from "./fixtures";
+import { expect, goTo, hydrated, sql, test, type Member } from "./fixtures";
 import { hearing, holdPages, noteHearing } from "./held-pages";
 
 const WIDE = { width: 1280, height: 800 };
@@ -27,7 +27,7 @@ const prefer = (userId: string, shape: Shape) =>
 
 /** Opens the view and keeps back everything that follows. */
 async function holdAt(page: Page, path: string, title: string) {
-  await page.goto(path);
+  await goTo(page, path);
   await hydrated(linkTo(page, title));
   await hearing(page);
   return holdPages(page);
