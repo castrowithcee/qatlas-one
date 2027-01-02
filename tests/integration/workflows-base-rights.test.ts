@@ -75,6 +75,27 @@ const remove = (entries = "find.entries"): Step => [
   { entries },
 ];
 
+/** Sets a field of each entry, one at a time. */
+const setOne = (): Workflow =>
+  flow(
+    [
+      ["start", "entry.created", { tableId: wines.id }],
+      find(),
+      ["loop", "flow.each", { list: "find.entries" }],
+      [
+        "one",
+        "entry.set_field",
+        {
+          ...{ entry: "loop.item", fieldId: shop.field.amount },
+          value: 1,
+        },
+      ],
+    ],
+    "start > find",
+    "find > loop",
+    "loop.each > one",
+  );
+
 /** What publishing says: the step that is refused and why, or that it worked. */
 async function told(document: Workflow, who = member): Promise<string> {
   const { workflow } = got(
@@ -129,24 +150,7 @@ describe("who publishes", () => {
       line(find(), change()),
       line(find(), link()),
       line(find(), remove()),
-      flow(
-        [
-          ["start", "entry.created", { tableId: wines.id }],
-          find(),
-          ["loop", "flow.each", { list: "find.entries" }],
-          [
-            "one",
-            "entry.set_field",
-            {
-              ...{ entry: "loop.item", fieldId: shop.field.amount },
-              value: 1,
-            },
-          ],
-        ],
-        "start > find",
-        "find > loop",
-        "loop.each > one",
-      ),
+      setOne(),
     ];
     for (const document of refused) {
       expect(await told(document, colleague)).toMatch(/that you may edit\.$/);
@@ -240,6 +244,34 @@ describe("who publishes", () => {
 });
 
 describe("a run", () => {
+  it("writes nothing once its token may only read in bases", async () => {
+    const level = (bases: string) =>
+      admin(
+        `SET session_replication_role = replica;
+         UPDATE app.api_token SET bases_level = '${bases}' WHERE id = '${agent.tokenId}';`,
+      );
+    const before = standing(shop.table);
+    try {
+      for (const document of [
+        setOne(),
+        line(makes()),
+        line(find(), change()),
+        line(find(), link()),
+        line(find(), remove()),
+      ]) {
+        level("manage");
+        const of = await runs(document, () => level("read"), agent);
+        expectRuns(of, "failed not_editable");
+        reset();
+      }
+      const reads = await runs(line(find()), () => undefined, agent);
+      expectRuns(reads, "done");
+    } finally {
+      level("manage");
+    }
+    expect(standing(shop.table)).toBe(before);
+  });
+
   it("fails at the step that its account may not do any more", async () => {
     const before = standing(shop.table);
     const role = (key: string | null) => () =>
