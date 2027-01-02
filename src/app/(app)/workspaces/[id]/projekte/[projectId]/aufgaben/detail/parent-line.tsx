@@ -1,7 +1,7 @@
 import { taskPath } from "@/lib/auth/routes";
-import { getTaskLinks } from "@/lib/tasks";
 import { ParentHint } from "../subtask-info";
 import type { TaskContext } from "./context";
+import { readTaskLinks } from "./task-links";
 
 /** The way back from a subtask, above its title. */
 export async function ParentLine({
@@ -12,9 +12,11 @@ export async function ParentLine({
 }: TaskContext) {
   const { parent, hiddenParent } = task;
   if (!parent && !hiddenParent) return null;
-  const [link] = parent
-    ? await getTaskLinks(actor, projectId, [parent.id])
-    : [];
+  const link =
+    parent &&
+    (await readTaskLinks(actor, projectId, task)).find(
+      ({ id }) => id === parent.id,
+    );
   return (
     <ParentHint
       parent={parent}

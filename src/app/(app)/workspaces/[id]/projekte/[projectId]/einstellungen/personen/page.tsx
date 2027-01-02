@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { SearchParams } from "@/app/_ui/people-list";
 import { PlaceAccess } from "@/app/_ui/place-access";
-import { requireProject } from "../../project";
+import { requireWholeProject } from "../../project";
 
 export const metadata: Metadata = {
   title: "Personen und Gruppen – Qatlas One",
@@ -15,7 +15,7 @@ export default async function ProjectAccessPage({
   searchParams: SearchParams;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { actor, project } = await requireWholeProject(id, projectId);
   return (
     <PlaceAccess
       searchParams={searchParams}

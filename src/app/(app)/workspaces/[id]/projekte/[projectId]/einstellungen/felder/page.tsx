@@ -8,7 +8,7 @@ import {
   type FieldTarget,
 } from "@/lib/fields";
 import { hasProjectPermission } from "@/lib/permissions";
-import { requireProject } from "../../project";
+import { requireWholeProject } from "../../project";
 import { ProjectFieldScreen } from "./field-screen";
 
 export const metadata: Metadata = { title: "Felder – Qatlas One" };
@@ -32,7 +32,7 @@ export default async function ProjectFieldsPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { actor, project } = await requireWholeProject(id, projectId);
   const [canManage, canEdit, catalog, bindable, people, ...lists] =
     await Promise.all([
       hasProjectPermission(actor, projectId, "project.manage"),

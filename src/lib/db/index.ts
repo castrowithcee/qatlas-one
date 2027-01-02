@@ -7,8 +7,11 @@ import {
   type QueryResultRow,
 } from "pg";
 import { actingStatements } from "./acting";
+import { sharedReads, takeTurn } from "./reads";
 import { sharedTransaction, type SharedTransaction } from "./shared";
 import { namedStorageLimit } from "./storage-limit";
+
+export { readTogether } from "./reads";
 
 /**
  * The only module allowed to talk to the database. It connects with the runtime role
@@ -263,6 +266,8 @@ export function withActingAccount<T>(
     }
     return fn(shared.client);
   }
+  const reads = sharedReads(actor);
+  if (reads) return takeTurn(reads, actor, currentPool(), fn);
   return withTransaction(async (client) => {
     for (const { text, values } of statements) await client.query(text, values);
     return fn(client);

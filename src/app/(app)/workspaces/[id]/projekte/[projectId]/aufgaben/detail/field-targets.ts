@@ -1,5 +1,6 @@
-import { getProjectFields, listBindableFields } from "@/lib/fields";
+import { listBindableFields } from "@/lib/fields";
 import { hasProjectPermission } from "@/lib/permissions";
+import { readTaskFields } from "../../project";
 import type { TaskContext } from "./context";
 import type { FieldTargetProject } from "./field-menu";
 
@@ -18,7 +19,7 @@ export async function fieldTargets({
       if (!(await hasProjectPermission(actor, id, "project.manage"))) return [];
       const [bindable, bound] = await Promise.all([
         listBindableFields(actor, id),
-        getProjectFields(actor, id, "task"),
+        readTaskFields(actor, id),
       ]);
       const taken = new Set(bound.map(({ fieldId }) => fieldId));
       return {

@@ -24,7 +24,7 @@ import { targetsInTexts } from "@/lib/pages/content-titles";
 import { readProjectTargetTitles } from "@/lib/tasks";
 import { SafeMarkdown } from "../aufgaben/markdown";
 import { entriesOfList } from "../aufgaben/task-lists";
-import { requireProject } from "../project";
+import { requireWholeProject } from "../project";
 import { DescriptionSetting } from "./description-setting";
 import { HISTORY_ACCESS_NAMES } from "./history-access-names";
 import { ListSetting } from "./lists-setting";
@@ -40,7 +40,7 @@ export default async function ProjectSettingsPage({
   params: Promise<{ id: string; projectId: string }>;
 }) {
   const { id, projectId } = await params;
-  const { actor, project } = await requireProject(id, projectId);
+  const { actor, project } = await requireWholeProject(id, projectId);
   const written = targetsInTexts([project.description]).filter(
     ({ kind }) => kind === "short_id",
   );

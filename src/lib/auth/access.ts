@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { isAccountOpen } from "./account-state";
 import { accountActor } from "./actor";
 import {
@@ -12,8 +13,13 @@ export type Session = NonNullable<
   Awaited<ReturnType<ReturnType<typeof getAuth>["api"]["getSession"]>>
 >;
 
-/** Validates the session cookie against the database; null without a valid session of an open account. */
-export async function getSessionFor(headers: Headers): Promise<Session | null> {
+/**
+ * Validates the session cookie against the database; null without a valid session of an open account. While a page is
+ * rendered once for all of it, everywhere else with each call.
+ */
+export const getSessionFor = cache(async function getSessionFor(
+  headers: Headers,
+): Promise<Session | null> {
   // The proxy refuses these too, but some paths of the API go past it.
   if (isBrowserPrefetch(headers)) return null;
   // Refreshing the expiry is left to the proxy, which can pass the new cookie on.
@@ -22,7 +28,7 @@ export async function getSessionFor(headers: Headers): Promise<Session | null> {
     query: { disableRefresh: true },
   });
   return session && (await isAccountOpen(session.user.id)) ? session : null;
-}
+});
 
 export type InstanceAdminCheck =
   | { ok: true; session: Session }
@@ -76,10 +82,13 @@ export async function checkWorkspacePermission(
   return { ok: true, session };
 }
 
-/** The actor of a valid session (the account), or null; for pages and server actions. */
-export async function getSessionActor(
+/**
+ * The actor of a valid session (the account), or null; for pages and server actions. The same object all over a page,
+ * so that what is cached by it is read once.
+ */
+export const getSessionActor = cache(async function getSessionActor(
   headers: Headers,
 ): Promise<ReturnType<typeof accountActor> | null> {
   const session = await getSessionFor(headers);
   return session ? accountActor(session.user.id) : null;
-}
+});

@@ -48,17 +48,21 @@ export async function DetailsSection(context: TaskContext) {
     deadlineText(task.deadline, task.statusCategory).overdue
       ? (displayValue(deadline, values) ?? undefined)
       : undefined;
+  const [adding, settings] =
+    editable.length > 0
+      ? await Promise.all([fieldTargets(context), fieldSettings(context)])
+      : [];
   return (
     <section aria-label="Angaben" className={itemValues}>
-      {editable.length > 0 && (
+      {adding && settings && (
         <ValueList
           task={editedTask(context, editable)}
           controls={own}
           statuses={statuses}
           timeZones={timeZones()}
           late={late}
-          adding={await fieldTargets(context)}
-          settings={await fieldSettings(context)}
+          adding={adding}
+          settings={settings}
           lists={lists}
         />
       )}

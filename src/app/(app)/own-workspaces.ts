@@ -4,6 +4,7 @@ import { remaining, type DeletedPlace } from "@/app/_ui/deleted-workspaces";
 import { personalOwner } from "@/app/_ui/personal-text";
 import { listGrantedApps } from "@/lib/apps";
 import { getSessionActor } from "@/lib/auth/access";
+import { pageReader } from "@/lib/auth/page-reader";
 import {
   getWorkspaceBases,
   listOwnBases,
@@ -24,6 +25,12 @@ import { listDeletedWorkspaces, listOwnWorkspaces } from "@/lib/workspaces";
 
 export const currentActor = cache(async () => getSessionActor(await headers()));
 
+/** The same for everything that is read here, see pageReader. */
+const currentReader = async () => {
+  const actor = await currentActor();
+  return actor && pageReader(actor);
+};
+
 const listedWorkspaces = cache(async () => listOwnWorkspaces(await headers()));
 
 /** Its name and whether the account manages its members. Null without a membership. */
@@ -31,25 +38,25 @@ export const ownWorkspace = async (workspaceId: string) =>
   (await listedWorkspaces()).find(({ id }) => id === workspaceId) ?? null;
 
 export const workspaceProjects = cache(async (workspaceId: string) => {
-  const actor = await currentActor();
+  const actor = await currentReader();
   return actor && getWorkspaceProjects(actor, workspaceId);
 });
 
 /** The projects in personal areas, which workspaceProjects leaves out. */
 export const ownProjects = cache(async (workspaceId: string) => {
-  const actor = await currentActor();
+  const actor = await currentReader();
   return actor && listOwnProjects(actor, workspaceId);
 });
 
 export const workspaceTeamspaces = cache(async (workspaceId: string) => {
-  const actor = await currentActor();
+  const actor = await currentReader();
   return (
     actor && getWorkspaceTeamspaces(actor, workspaceId, { archived: false })
   );
 });
 
 export const workspaceBases = cache(async (workspaceId: string) => {
-  const actor = await currentActor();
+  const actor = await currentReader();
   return (
     actor &&
     getWorkspaceBases(actor, workspaceId, { archived: false, counts: false })
@@ -58,7 +65,7 @@ export const workspaceBases = cache(async (workspaceId: string) => {
 
 /** The bases in personal areas, which workspaceBases leaves out. */
 export const ownBases = cache(async (workspaceId: string) => {
-  const actor = await currentActor();
+  const actor = await currentReader();
   return actor && listOwnBases(actor, workspaceId, { counts: false });
 });
 
@@ -79,7 +86,7 @@ const navBase = ({
 });
 
 export const deletedWorkspaces = cache(async (): Promise<DeletedPlace[]> => {
-  const actor = await currentActor();
+  const actor = await currentReader();
   if (!actor) return [];
   const now = Date.now();
   return (await listDeletedWorkspaces(actor)).map(
@@ -93,7 +100,7 @@ export const deletedWorkspaces = cache(async (): Promise<DeletedPlace[]> => {
 
 export const ownWorkspaces = cache(async () => {
   const workspaces = await listedWorkspaces();
-  const actor = await currentActor();
+  const actor = await currentReader();
   const all = await Promise.all(
     workspaces.map(async (workspace) => {
       const may = (permission: WorkspacePermission) =>

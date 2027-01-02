@@ -1,8 +1,8 @@
-import { getProjectFields } from "@/lib/fields";
 import {
   hasProjectPermission,
   hasWorkspacePermission,
 } from "@/lib/permissions";
+import { readTaskFields } from "../../project";
 import type { TaskContext } from "./context";
 import type { FieldSetting, FieldSettings } from "./field-tools";
 
@@ -30,7 +30,7 @@ export async function fieldSettings({
     ].map(async (id) => {
       const [manages, fields] = await Promise.all([
         hasProjectPermission(actor, id, "project.manage"),
-        getProjectFields(actor, id, "task"),
+        readTaskFields(actor, id),
       ]);
       return { id, manages, fields };
     }),

@@ -22,7 +22,7 @@ export async function OpenTask({
   /** It lies over a view, which a 404 would take away. */
   isOver?: boolean;
 }) {
-  const { actor, project } = await requireProject(id, projectId);
+  const { reader: actor, project } = await requireProject(id, projectId);
   const data = await loadTaskForm(actor, id, projectId, taskId);
   const task = data?.task;
   const place = { accountId: actor.accountId, projectId, taskId };

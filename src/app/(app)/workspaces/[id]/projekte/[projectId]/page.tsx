@@ -45,8 +45,11 @@ export default async function ProjectPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id, projectId } = await params;
-  const { actor } = await requireProject(id, projectId);
-  const loaded = await loadViewSource(actor, id, projectId);
+  const { reader: actor } = await requireProject(id, projectId);
+  const [loaded, moveProjects] = await Promise.all([
+    loadViewSource(actor, id, projectId),
+    listMoveProjects(actor, id),
+  ]);
   if (!loaded) notFound();
   const { quickAdd, sections } = loaded;
   const query = toSearchParams(await searchParams);
@@ -60,7 +63,6 @@ export default async function ProjectPage({
   const { options } = saved;
   const more = query.getAll(MORE_PARAM);
   const path = projectPath(id, projectId);
-  const moveProjects = await listMoveProjects(actor, id);
   /** The place and what adds tasks to it, with those whom new tasks can start with in these groups. */
   const placeOf = async (
     groups: Parameters<typeof presetPeople>[4],

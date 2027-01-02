@@ -5,11 +5,8 @@ import { withFilterPeople, withNamedPeople } from "@/app/_ui/named-people";
 import type { Actor } from "@/lib/auth/actor";
 import { getWorkspaceCatalogs } from "@/lib/catalogs";
 import { getProjectCatalogs } from "@/lib/catalogs/lists";
-import {
-  getProjectFields,
-  type FieldValue,
-  type ProjectFieldWithOptions,
-} from "@/lib/fields";
+import { type FieldValue, type ProjectFieldWithOptions } from "@/lib/fields";
+import { readTogether } from "@/lib/db";
 import { checkPeople } from "@/lib/people";
 import {
   countTaskGroups,
@@ -28,6 +25,7 @@ import {
   type TaskField,
   type TaskGrouping,
 } from "@/lib/tasks";
+import { readTaskFields } from "../project";
 import {
   filterGroups,
   groupingOf,
@@ -108,7 +106,7 @@ export const defaultPeople = (
 export const loadViewSource = cache(readViewSource);
 
 async function readViewSource(
-  actor: Actor,
+  who: Actor,
   workspaceId: string,
   projectId: string,
 ): Promise<{
@@ -118,14 +116,18 @@ async function readViewSource(
   /** The sections with their versions, in their order. */
   sections: Section[];
 } | null> {
-  const view = await getTaskView(actor, projectId, null);
-  const data = view && (await getWorkspaceCatalogs(actor, workspaceId));
-  const own = data && (await getProjectCatalogs(actor, projectId));
-  const sections = own && (await allSections(actor, projectId));
-  const outside = sections && (await listOutsidePeople(actor, projectId));
+  const actor = readTogether(who);
+  const [view, data, own, sections, outside, fields, agents] =
+    await Promise.all([
+      getTaskView(actor, projectId, null),
+      getWorkspaceCatalogs(actor, workspaceId),
+      getProjectCatalogs(actor, projectId),
+      allSections(actor, projectId),
+      listOutsidePeople(actor, projectId),
+      readTaskFields(actor, projectId),
+      listViewAgents(actor, projectId),
+    ]);
   if (!view || !data || !own || !sections || !outside) return null;
-  const fields = await getProjectFields(actor, projectId, "task");
-  const agents = await listViewAgents(actor, projectId);
   const listed = {
     statuses: data.catalogs.statuses,
     types: data.catalogs["task-types"],
