@@ -15,3 +15,8 @@ it.each([
 ])("names nothing of what a directive stands for: %s", (directive) => {
   expect(excerpt(`Siehe ${directive} dazu`)).toBe("Siehe … dazu");
 });
+
+it("reads only the start of a long description", () => {
+  const label = `:ref[${"Geheim ".repeat(2000)}]{task=abc}`;
+  expect(excerpt(`Plan\n${label}`)).toBe("Plan");
+});

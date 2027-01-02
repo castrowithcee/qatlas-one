@@ -1,5 +1,7 @@
 const LINES = 3;
 const LENGTH = 240;
+/** What is read of a long description, as the expressions below take ever longer. */
+const READ = 8000;
 
 /** With its label, in which brackets are escaped or come in pairs. */
 const DIRECTIVE =
@@ -10,7 +12,13 @@ const DIRECTIVE =
  * of something that the reader does not see.
  */
 export function excerpt(markdown: string): string {
-  const lines = markdown
+  const start = markdown.slice(0, READ);
+  // Not half a directive, whose label would stay.
+  const whole =
+    start.length < markdown.length && start.includes("\n")
+      ? start.slice(0, start.lastIndexOf("\n"))
+      : start;
+  const lines = whole
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(DIRECTIVE, "…")
     .replace(/:{1,3}[a-z][\w-]*\{[^}]*\}/gi, "…")
