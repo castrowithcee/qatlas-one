@@ -288,5 +288,11 @@
       "rules": "Regeln",
       "usedIn": "Verwendet in"
     }
+  },
+  "choice": {
+    "choose": "{what} wählen",
+    "chosen": "Gewählt: {what}",
+    "remove": "{name} entfernen",
+    "count": "{count} gewählt"
   }
 }
