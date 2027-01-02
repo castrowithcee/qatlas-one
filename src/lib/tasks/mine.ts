@@ -72,37 +72,36 @@ export function getMyTaskSetup(
       [workspaceId],
     );
     const ids = found.rows.map(({ id }) => id);
-    const bound = await client.query<MyTaskField & { projectId: string }>(
-      `SELECT b.project_id AS "projectId", f.id AS "fieldId", f.name, f.description, f.type, f.archived,
+    const bound = await client.query<{ projectId: string; fieldId: string }>(
+      `SELECT b.project_id AS "projectId", f.id AS "fieldId"
+         FROM project_field b JOIN field_definition f ON f.id = b.definition_id
+        WHERE b.project_id = ANY ($1::uuid[]) AND b.target = 'task'
+        ORDER BY b.position, lower(f.name), f.id`,
+      [ids],
+    );
+    const fieldIds = Map.groupBy(bound.rows, ({ projectId }) => projectId);
+    // Each once: with its options it is too much to repeat for every project.
+    const fields = await client.query<MyTaskField>(
+      `SELECT f.id AS "fieldId", f.name, f.description, f.type, f.archived,
               (SELECT COALESCE(json_agg(json_build_object(
                         'id', o.id, 'name', o.name, 'color', o.color, 'icon', o.icon,
                         'active', o.active, 'version', o.version)
                       ORDER BY o.position, o.id), '[]'::json)
                  FROM field_option o WHERE o.definition_id = f.id) AS options
-         FROM project_field b JOIN field_definition f ON f.id = b.definition_id
-        WHERE b.project_id = ANY ($1::uuid[]) AND b.target = 'task'
-        ORDER BY b.position, lower(f.name), f.id`,
-      [ids],
+         FROM unnest($1::uuid[]) WITH ORDINALITY u (id, n) JOIN field_definition f ON f.id = u.id
+        ORDER BY u.n`,
+      [[...new Set(bound.rows.map(({ fieldId }) => fieldId))]],
     );
     const agents = await selectViewAgents(client, ids, actor.accountId);
     return {
       agents,
       projects: found.rows.map((project) => ({
         ...project,
-        fieldIds: bound.rows
-          .filter(({ projectId }) => projectId === project.id)
-          .map(({ fieldId }) => fieldId),
+        fieldIds: (fieldIds.get(project.id) ?? []).map(
+          ({ fieldId }) => fieldId,
+        ),
       })),
-      fields: [
-        ...new Map(
-          bound.rows.map(
-            ({ fieldId, name, description, type, archived, options }) => [
-              fieldId,
-              { fieldId, name, description, type, archived, options },
-            ],
-          ),
-        ).values(),
-      ],
+      fields: fields.rows,
     };
   });
 }

@@ -4,6 +4,7 @@ import { clientHasProjectPermission } from "@/lib/permissions";
 import { DEPENDENT_TASK_SQL, type DependentTask } from "./dependencies";
 import { TITLE_MAX_LENGTH } from "./rules";
 import { selectByShortId } from "./short-id";
+import { editableSql } from "./sql";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -83,11 +84,10 @@ export function getTaskLinks(
   if (!UUID.test(projectId) || ids.length === 0) return Promise.resolve([]);
   return withActingAccount(actor, async (client) => {
     const result = await client.query<TaskLink>(
-      `SELECT t.id, app.has_task_permission(t.id, 'project.edit') AS editable,
+      `SELECT t.id, ${editableSql("t.id")} AS editable,
               t.version, t.status_id AS status,
               (SELECT tp.project_id FROM task_project tp
                 WHERE tp.task_id = t.id
-                  AND app.has_project_permission(tp.project_id, 'project.view')
                 ORDER BY (tp.project_id = $1) DESC, tp.project_id
                 LIMIT 1) AS "projectId"
          FROM task t WHERE t.id = ANY ($2::uuid[])`,

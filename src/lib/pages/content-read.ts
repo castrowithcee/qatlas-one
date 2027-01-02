@@ -1,5 +1,5 @@
 import type { Actor } from "@/lib/auth/actor";
-import { withActingAccount } from "@/lib/db";
+import { outsideReads, withActingAccount } from "@/lib/db";
 import { selectPreviewCards } from "@/lib/link-previews";
 import {
   openPage,
@@ -147,7 +147,7 @@ async function scansOf(actor: Actor, { targets }: Opened) {
 
 async function previewsOf(actor: Actor, { placeId, links }: Opened) {
   if (links.length === 0) return [];
-  return withActingAccount(actor, async (client) => {
+  return withActingAccount(outsideReads(actor), async (client) => {
     const { rows } = await client.query<{ workspaceId: string }>(
       `SELECT workspace_id AS "workspaceId" FROM place WHERE id = $1`,
       [placeId],

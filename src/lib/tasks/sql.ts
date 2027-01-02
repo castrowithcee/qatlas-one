@@ -4,6 +4,15 @@
 export const instant = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
+/**
+ * Whether the actor may edit a task that it sees: app.has_task_permission for many at once. Who may edit in a project
+ * also sees it, so the policy leaves out none. IS TRUE has the projects looked up once, not for each task.
+ */
+export const editableSql = (taskId: string) =>
+  `EXISTS (SELECT 1 FROM task_project e
+            WHERE e.task_id = ${taskId} AND e.grants
+              AND (e.project_id IN (SELECT app.places_with_permission('project.edit'))) IS TRUE)`;
+
 /** Until when something in the trash can be restored, null without an end. */
 export const restorableUntil = (workspaceId: string, deletedAt: string) =>
   instant(`NULLIF(app.trash_until(${workspaceId}, ${deletedAt}), 'infinity')`);

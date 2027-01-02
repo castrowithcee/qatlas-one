@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import type { Actor } from "@/lib/auth/actor";
 import type { StatusCategory } from "@/lib/catalogs";
+import { askOnce } from "@/lib/db/reads";
 import {
   checkFieldFilter,
   fieldFilterSql,
@@ -248,7 +249,8 @@ export type WorkspaceTasksSql = {
   status: "ok";
   /**
    * FROM and WHERE of the matching tasks, each of them once, with the aliases t and s and what join
-   * adds. A join that uses placed itself takes the place of the condition on the projects.
+   * adds. For a query that is unprepared, as its plan depends on how many projects count. A join that
+   * uses placed itself takes the place of the condition on the projects.
    */
   from: (join?: string, joinsPlaced?: boolean) => string;
   /**
@@ -276,23 +278,34 @@ export async function workspaceTasksSql(
   if (checked.status === "invalid") return checked;
 
   // Asked on their own, because the planner needs to know how many there are: with a few it starts
-  // from them, with many it goes through all tasks.
-  const ids = async (sql: string, wanted: string[] | null) =>
-    (await client.query<{ id: string }>(sql, [workspaceId, wanted])).rows.map(
-      ({ id }) => id,
-    );
-  const places = await ids(
-    `SELECT p.id FROM project p
-      WHERE p.workspace_id = $1
-        AND CASE WHEN $2::uuid[] IS NULL THEN p.archived_at IS NULL ELSE p.id = ANY ($2::uuid[]) END`,
-    filter.project ?? null,
+  // from them, with many it goes through all tasks. And the policy of a status is no longer asked for each task.
+  const wanted = filter.project ?? null;
+  const places = await askOnce(
+    `task projects ${workspaceId} ${JSON.stringify(wanted)}`,
+    async () => {
+      const { rows } = await client.query<{ id: string }>(
+        `SELECT p.id FROM project p
+          WHERE p.workspace_id = $1
+            AND CASE WHEN $2::uuid[] IS NULL THEN p.archived_at IS NULL ELSE p.id = ANY ($2::uuid[]) END`,
+        [workspaceId, wanted],
+      );
+      return rows.map(({ id }) => id);
+    },
   );
-  const statuses =
-    filter.statusCategory &&
-    (await ids(
-      "SELECT c.id FROM task_status c WHERE c.workspace_id = $1 AND c.category = ANY ($2::text[])",
-      filter.statusCategory,
-    ));
+  const all = await askOnce(`task statuses ${workspaceId}`, async () => {
+    const { rows } = await client.query<{
+      id: string;
+      category: StatusCategory;
+    }>("SELECT id, category FROM task_status WHERE workspace_id = $1", [
+      workspaceId,
+    ]);
+    return rows;
+  });
+  const { statusCategory } = filter;
+  const statuses = statusCategory
+    ? all.filter(({ category }) => statusCategory.includes(category))
+    : all;
+  const statusIds = statuses.map(({ id }) => id);
 
   // A parameter that no part of the statement uses would be an error, hence only on demand.
   let placedSql: string | undefined;
@@ -300,7 +313,7 @@ export async function workspaceTasksSql(
     (placedSql ??= `tp.project_id = ANY (${parameter(places)}::uuid[])
           ${anyOrNoneSql("tp.section_id", filter.section, parameter)}`);
   const conditions = `t.workspace_id = ${parameter(workspaceId)}
-          ${anySql("t.status_id", "uuid", statuses, parameter)}
+          ${anySql("t.status_id", "uuid", statusCategory && statusIds, parameter)}
           ${conditionsSql(
             {
               ...filter,
@@ -317,7 +330,8 @@ export async function workspaceTasksSql(
     status: "ok",
     from: (join = "", joinsPlaced = false) =>
       `FROM visible_task t
-         JOIN task_status s ON s.id = t.status_id
+         JOIN unnest(${parameter(statusIds)}::uuid[], ${parameter(statuses.map(({ category }) => category))}::text[])
+              AS s (id, category) ON s.id = t.status_id
          ${join}
         WHERE ${conditions}
           ${

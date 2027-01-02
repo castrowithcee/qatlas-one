@@ -89,11 +89,14 @@ export function foundSql(
       ? `concat_ws(' ', gr.names, ${pool.email === "all" ? "u.email" : "NULL"})`
       : "NULL";
   return `pool AS MATERIALIZED (SELECT DISTINCT x.id FROM (${pool.accounts}) x),
-     grouped AS MATERIALIZED (
-       SELECT gm.user_id, string_agg(g.name, ' ') AS names
+     grouped AS MATERIALIZED (${
+       words.length > 0
+         ? `SELECT gm.user_id, string_agg(g.name, ' ') AS names
          FROM account_group g JOIN account_group_member gm ON gm.group_id = g.id
-        WHERE g.workspace_id = ANY (${arg(words.length > 0 ? pool.workspaceIds : [])}::uuid[])
-        GROUP BY gm.user_id),
+        WHERE g.workspace_id = ANY (${arg(pool.workspaceIds)}::uuid[])
+        GROUP BY gm.user_id`
+         : "SELECT NULL::uuid AS user_id, NULL AS names WHERE false"
+     }),
      found AS MATERIALIZED (
        SELECT u.id, u.name, u.email, ${plainName("u.name")} AS sort,
               ${rank} AS rank
@@ -110,10 +113,14 @@ export const afterSql = (after: PeopleCursor | null | undefined, arg: Arg) =>
     ${after ? `WHERE (f.rank, f.sort, f.id) > (${arg(after.rank)}::integer, ${arg(after.name)}::text, ${arg(after.id)}::uuid)` : ""}
     ORDER BY f.rank, f.sort, f.id`;
 
-/** Of the account and the workspaces, both SQL expressions: the groups that the actor sees, as JSON. */
+/**
+ * Of the account and the workspaces, both SQL expressions: the groups that the actor sees, as JSON. In this order, so
+ * that for somebody without groups nobody asks which ones the actor sees.
+ */
 export const groupsSql = (account: string, workspaceIds: string) =>
   `(SELECT COALESCE(json_agg(json_build_object('id', g.id, 'name', g.name) ORDER BY lower(g.name), g.id), '[]'::json)
-      FROM account_group_member gm JOIN account_group g ON g.id = gm.group_id
+      FROM account_group_member gm
+     CROSS JOIN LATERAL (SELECT x.* FROM account_group x WHERE x.id = gm.group_id OFFSET 0) g
      WHERE gm.user_id = ${account} AND g.workspace_id = ANY (${workspaceIds}))`;
 
 /** One page of the pool. The values are those the pool was made with. */

@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import type { Actor } from "@/lib/auth/actor";
 import { hasConfirmedTotp } from "@/lib/auth/instance-admin";
 import { withActingAccount } from "@/lib/db";
+import { askOnce } from "@/lib/db/reads";
 import {
   isProjectPermission,
   isWorkspacePermission,
@@ -64,6 +65,23 @@ export function hasWorkspacePermission(
   );
 }
 
+/** Those of the permissions that the actor's account holds in the workspace, asked at once. */
+export async function heldWorkspacePermissions(
+  actor: Actor,
+  workspaceId: string,
+  permissions: WorkspacePermission[],
+): Promise<WorkspacePermission[]> {
+  if (!UUID.test(workspaceId)) return [];
+  return withActingAccount(actor, async (client) => {
+    const { rows } = await client.query<{ permission: WorkspacePermission }>(
+      `SELECT p.permission FROM unnest($2::text[]) AS p (permission)
+        WHERE app.has_workspace_permission($1, p.permission)`,
+      [workspaceId, permissions],
+    );
+    return rows.map(({ permission }) => permission);
+  });
+}
+
 export type AdministrationDenied = "not_found" | "forbidden" | "totp_required";
 
 /**
@@ -101,7 +119,8 @@ export type TeamPlaceKind = Exclude<PlaceKind, "personal">;
 /**
  * Whether the acting account of the transaction holds the permission in the place (which also needs
  * a membership in the owning workspace). For use inside withActingAccount. A place that is unknown,
- * hidden or of another kind is simply false.
+ * hidden or of another kind is simply false. Nearly every operation begins with it, so a page asks it once. The
+ * policies still ask for every query.
  */
 export async function clientHasPlacePermission(
   client: Queryable,
@@ -113,12 +132,14 @@ export async function clientHasPlacePermission(
     throw new Error("Unknown permission");
   }
   if (!UUID.test(placeId)) return false;
-  const result = await client.query(
-    `SELECT app.has_place_permission($1, $2)
-        AND EXISTS (SELECT 1 FROM place WHERE id = $1 AND kind = $3) AS allowed`,
-    [placeId, permission, kind],
-  );
-  return result.rows[0]?.allowed === true;
+  return askOnce(`${permission} ${kind} ${placeId}`, async () => {
+    const result = await client.query(
+      `SELECT app.has_place_permission($1, $2)
+          AND EXISTS (SELECT 1 FROM place WHERE id = $1 AND kind = $3) AS allowed`,
+      [placeId, permission, kind],
+    );
+    return result.rows[0]?.allowed === true;
+  });
 }
 
 /** The same for a project. */

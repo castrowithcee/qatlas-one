@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import type { Actor } from "@/lib/auth/actor";
 import { withActingAccount } from "@/lib/db";
+import { unprepared } from "@/lib/db/prepared";
 import type { Parameter } from "@/lib/fields";
 import { clientHasProjectPermission } from "@/lib/permissions";
 import {
@@ -144,7 +145,8 @@ export function listCalendar(
       day: string | null;
       count: number;
     }>(
-      `SELECT r.id, to_char(r.day, 'YYYY-MM-DD') AS day, r.count
+      unprepared(
+        `SELECT r.id, to_char(r.day, 'YYYY-MM-DD') AS day, r.count
          FROM (SELECT m.id, m.day,
                       (count(*) OVER (PARTITION BY m.day))::integer AS count,
                       row_number() OVER (PARTITION BY m.day
@@ -160,7 +162,8 @@ export function listCalendar(
                 WHEN r.day = ${parameter(chosen?.day ?? null)}::date THEN ${parameter(chosen?.limit ?? null)}::integer
                 ELSE ${parameter(query.perDay)}::integer END
         ORDER BY r.day NULLS LAST, r.place`,
-      values,
+        values,
+      ),
     );
     const tasks = new Map(
       (

@@ -358,7 +358,9 @@ export function getWorkspaceBases(
       `SELECT ${WORKSPACE_BASE_COLUMNS},
               (SELECT COALESCE(json_agg(json_build_object('id', g.id, 'name', g.name)
                                         ORDER BY lower(g.name), g.id), '[]'::json)
-                 FROM place_group pg JOIN account_group g ON g.id = pg.group_id
+                 -- As responsibleGroupSql.
+                 FROM place_group pg CROSS JOIN LATERAL (
+                   SELECT x.* FROM account_group x WHERE x.id = pg.group_id OFFSET 0) g
                 WHERE pg.place_id = b.id) AS groups
          FROM base b
         WHERE b.workspace_id = $2 AND (b.archived_at IS NOT NULL) = $3::boolean

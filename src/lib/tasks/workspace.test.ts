@@ -7,7 +7,12 @@ const { client, statements, answer } = vi.hoisted(() => {
   const statements: { text: string; values: unknown[] }[] = [];
   const answer = { fieldType: "number" };
   const client = {
-    query: async (text: string, values: unknown[] = []) => {
+    query: async (
+      asked: string | { text: string; values: unknown[] },
+      given: unknown[] = [],
+    ) => {
+      const { text, values } =
+        typeof asked === "string" ? { text: asked, values: given } : asked;
       statements.push({ text, values });
       if (text.includes("is_workspace_member"))
         return { rows: [{ allowed: true }] };

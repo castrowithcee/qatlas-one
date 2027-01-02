@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import type { Actor } from "@/lib/auth/actor";
 import { withActingAccount } from "@/lib/db";
+import { unprepared } from "@/lib/db/prepared";
 import {
   notInScope,
   workspaceFieldGroup,
@@ -239,7 +240,8 @@ export function listWorkspaceTasksPage(
     // The outer query keeps the order of the subquery. One extra row tells whether another page
     // follows.
     const { rows } = await client.query<{ id: string; key: string | null }>(
-      `SELECT p.id, ${travelling(order.type, "p.key")} AS key
+      unprepared(
+        `SELECT p.id, ${travelling(order.type, "p.key")} AS key
          FROM (SELECT k.id, k.key
                  FROM (SELECT t.id, ${order.key} AS key
                          ${matching.from(order.join, order.joinsPlaced)}
@@ -247,7 +249,8 @@ export function listWorkspaceTasksPage(
                 ${behind ? `WHERE ${behind}` : ""}
                 ORDER BY k.key ${direction} ${order.nullable ? "NULLS LAST" : ""}, k.id ${direction}
                 LIMIT ${parameter(input.limit + 1)}) p`,
-      values,
+        values,
+      ),
     );
     const page = rows.slice(0, input.limit);
     const last = page.at(-1);
@@ -326,13 +329,41 @@ export function countWorkspaceTaskGroups(
       };
     }
     const result = await client.query<TaskGroup>(
-      `SELECT to_jsonb(g.value) AS value, count(*)::integer AS count
+      unprepared(
+        `SELECT to_jsonb(g.value) AS value, count(*)::integer AS count
          FROM (${group}) g
         GROUP BY g.value
         ORDER BY g.value NULLS LAST`,
-      values,
+        values,
+      ),
     );
     return { status: "ok" as const, groups: result.rows };
+  });
+}
+
+/** Whether any task of the workspace is assigned to the actor, whatever its status. */
+export function hasOwnTasks(
+  actor: Actor,
+  workspaceId: string,
+): Promise<boolean> {
+  return withActingAccount(actor, async (client) => {
+    if (!(await openWorkspace(client, workspaceId))) return false;
+    const values: unknown[] = [];
+    const matching = await workspaceTasksSql(
+      client,
+      actor,
+      workspaceId,
+      { assignee: ["me"] },
+      (value) => `$${values.push(value)}`,
+    );
+    if (matching.status === "invalid") return false;
+    const { rows } = await client.query<{ found: boolean }>(
+      unprepared(
+        `SELECT EXISTS (SELECT 1 ${matching.from()}) AS found`,
+        values,
+      ),
+    );
+    return rows[0]!.found;
   });
 }
 
