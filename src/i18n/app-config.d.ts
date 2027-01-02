@@ -3,6 +3,7 @@ import type appearance from "./messages/de/appearance.json";
 import type connections from "./messages/de/connections.json";
 import type frame from "./messages/de/frame.json";
 import type tokens from "./messages/de/tokens.json";
+import type workflows from "./messages/de/workflows.json";
 
 // Makes an unknown key of a text fail the typecheck.
 declare module "next-intl" {
@@ -13,6 +14,7 @@ declare module "next-intl" {
       appearance: typeof appearance;
       connections: typeof connections;
       tokens: typeof tokens;
+      workflows: typeof workflows;
     };
   }
 }

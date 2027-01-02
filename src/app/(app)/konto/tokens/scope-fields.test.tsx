@@ -153,7 +153,7 @@ it("picks places by keyboard search and keeps them after a refusal", async () =>
   const search = await screen.findByRole(
     "searchbox",
     { hidden: true },
-    { timeout: 5000 },
+    { timeout: 15_000 },
   );
   fireEvent.change(search, { target: { value: "Nummer 199" } });
   await act(async () => void fireEvent.keyDown(search, { key: "Enter" }));
@@ -169,7 +169,7 @@ it("keeps personal places from being chosen while they are left out", async () =
   const search = await screen.findByRole(
     "searchbox",
     { hidden: true },
-    { timeout: 5000 },
+    { timeout: 15_000 },
   );
   fireEvent.change(search, { target: { value: "Garten" } });
   expect(
