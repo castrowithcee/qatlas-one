@@ -62,10 +62,18 @@ export function setChatWindow(
 export function openChatWindow(accountId: string, workspaceId: string) {
   isFocusWanted = true;
   setChatWindow(accountId, workspaceId, { isOpen: true });
-  document
-    .querySelector<HTMLElement>("[data-chat-window] textarea")
-    ?.focus({ preventScroll: true });
+  const shown = document.querySelector<HTMLElement>("[data-chat-window]");
+  if (!shown) return;
+  isFocusWanted = false;
+  (shown.querySelector("textarea") ?? shown).focus({ preventScroll: true });
 }
+
+/** Whether a dialog makes the small window unreachable, which then counts as out of sight. */
+export const isUnderDialog = (element: Element) =>
+  element.closest("[data-chat-window]") !== null &&
+  [...document.querySelectorAll("dialog:modal")].some(
+    (dialog) => !dialog.contains(element),
+  );
 
 /** Whether the conversation that appears next was asked for, and not brought back by a reload. */
 export const wantsFocus = () => isFocusWanted;

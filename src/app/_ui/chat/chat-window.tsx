@@ -12,6 +12,7 @@ import {
 import { chatChannelPath, chatThreadPath } from "@/lib/auth/routes";
 import { Avatar } from "../actor";
 import { Button, buttonClass } from "../button";
+import { CONTENT_ID } from "../content-id";
 import { Icon } from "../icons";
 import { isPlainClick } from "../item-view";
 import { Menu, MenuItems, onMenuKey, type MenuItem } from "../menu";
@@ -66,6 +67,13 @@ export function ChatWindow({
 
   const threadId = channel && thread?.of === channel.id ? thread.id : null;
 
+  /** Could not be asked for. */
+  const [unknown, setUnknown] = useState<string | null>(null);
+  const hasFailed =
+    connection === "lost" ||
+    status === "failed" ||
+    (!!channelId && unknown === channelId);
+
   const choose = (id: string | null) =>
     setChatWindow(account.id, workspaceId, { channelId: id });
   useEffect(() => {
@@ -90,7 +98,9 @@ export function ChatWindow({
         else lost();
       },
       (error: unknown) => {
-        if (!isGone && isStatus(error, 404)) lost();
+        if (isGone) return;
+        if (isStatus(error, 404)) lost();
+        else setUnknown(channelId);
       },
     );
     return () => void (isGone = true);
@@ -109,6 +119,10 @@ export function ChatWindow({
     document
       .querySelector<HTMLElement>("[data-chat-window-button]")
       ?.focus({ preventScroll: true });
+    // Gone with the sidebar.
+    if (area.current!.contains(document.activeElement)) {
+      document.getElementById(CONTENT_ID)?.focus({ preventScroll: true });
+    }
   };
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     // While the input method composes, Escape belongs to it.
@@ -128,10 +142,14 @@ export function ChatWindow({
     sign: <ChannelSign channel={one} />,
     detail: one.unread ? t("unread", { count: one.unread }) : undefined,
   });
-  const items = [
-    ...channels.map((one) => itemOf(one, t("channels"))),
-    ...list.conversations.map((one) => itemOf(one, t("direct"))),
-  ];
+  // Whoever lost the workspace sees no names of it any more.
+  const items =
+    connection === "lost"
+      ? []
+      : [
+          ...channels.map((one) => itemOf(one, t("channels"))),
+          ...list.conversations.map((one) => itemOf(one, t("direct"))),
+        ];
   const pick = (id: string) => {
     wantFocus(true);
     setThread(null);
@@ -196,7 +214,7 @@ export function ChatWindow({
             onThread={(id) => setThread(id ? { of: channel.id, id } : null)}
             onGone={() => choose(null)}
           />
-        ) : isChoosing || connection === "lost" ? (
+        ) : isChoosing && connection !== "lost" ? (
           <div
             role="menu"
             aria-label={t("choose")}
@@ -207,7 +225,7 @@ export function ChatWindow({
           </div>
         ) : (
           <p role="status" className="text-muted p-4 text-sm">
-            {status === "failed" ? t("failed") : t("loading")}
+            {hasFailed ? t("failed") : t("loading")}
           </p>
         )}
       </MaxFileBytes>

@@ -181,6 +181,48 @@ describe("ChatWindowSlot", () => {
     expect(server.api.read).toHaveBeenCalledWith(CHANNEL, 1);
   });
 
+  it("does not read under a dialog, until that is closed", async () => {
+    const server = fakeChat();
+    server.write("anna", "Hallo");
+    await start(server);
+    await show();
+    const dialog = document.body.appendChild(document.createElement("dialog"));
+    // happy-dom knows no :modal.
+    const find = document.querySelectorAll.bind(document);
+    vi.spyOn(document, "querySelectorAll").mockImplementation(
+      (selector: string) =>
+        find(selector === "dialog:modal" ? "dialog[open]" : selector),
+    );
+    dialog.showModal();
+    open();
+    await wait(READ_MS * 2);
+    await wait(READ_MS * 2);
+    expect(server.api.read).not.toHaveBeenCalled();
+    act(() => dialog.close());
+    await wait(READ_MS * 2);
+    expect(server.api.read).toHaveBeenCalledWith(CHANNEL, 1);
+    dialog.remove();
+  });
+
+  it("shows the choice once its channel is left", async () => {
+    const server = await start();
+    await show();
+    open();
+    await wait();
+    await wait();
+    expect(screen.getByRole("textbox")).toBeTruthy();
+    server.become({ joined: false });
+    act(() =>
+      FakeSource.all.at(-1)!.send("change", {
+        ...{ type: "chat_channel", id: CHANNEL, kind: "upsert" },
+        projectId: null,
+      }),
+    );
+    await wait(1_000);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(chatWindow()).not.toBeNull();
+  });
+
   it("closes with Escape only from within, and gives the focus back", async () => {
     await start();
     await show();

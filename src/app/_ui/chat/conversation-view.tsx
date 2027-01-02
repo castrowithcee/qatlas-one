@@ -66,6 +66,7 @@ import { NO_THREADS } from "./thread-list";
 import { useHold } from "./use-hold";
 import { isWrittenBy } from "./who";
 import type { WorkspaceChat } from "./workspace-chat";
+import { isUnderDialog } from "./window-state";
 
 const NOTHING: ConversationState = {
   status: "loading",
@@ -306,6 +307,7 @@ export function ConversationView({
   useEffect(() => {
     const isWatched = () =>
       !isCovered &&
+      !isUnderDialog(area.current!) &&
       document.visibilityState === "visible" &&
       document.hasFocus();
     let triedAt = 0;
@@ -334,10 +336,13 @@ export function ConversationView({
     });
     view.look();
     window.addEventListener("focus", view.look);
+    // A dialog over it is gone. The event does not bubble.
+    document.addEventListener("close", view.look, true);
     document.addEventListener("visibilitychange", view.look);
     return () => {
       end();
       window.removeEventListener("focus", view.look);
+      document.removeEventListener("close", view.look, true);
       document.removeEventListener("visibilitychange", view.look);
     };
   }, [conversation, view, isCovered]);
