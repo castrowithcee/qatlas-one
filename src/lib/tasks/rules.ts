@@ -3,6 +3,13 @@
 /** From the lowest to the highest. */
 export const PRIORITIES = ["none", "low", "medium", "high", "urgent"] as const;
 export type Priority = (typeof PRIORITIES)[number];
+export const PRIORITY_LABELS: Record<Priority, string> = {
+  none: "Keine",
+  low: "Niedrig",
+  medium: "Mittel",
+  high: "Hoch",
+  urgent: "Dringend",
+};
 
 export const TASK_SORTS = [
   "createdAt",

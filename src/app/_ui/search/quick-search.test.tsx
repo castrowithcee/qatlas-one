@@ -6,10 +6,12 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEARCH_KINDS } from "@/lib/search/kinds";
 import type { ShownHit } from "./hit";
-import { QuickSearch } from "./quick-search";
+import { QuickSearch as Dialog } from "./quick-search";
+import { useTellPlace, type SearchScope } from "./scope";
 import { TYPING_MS } from "./use-search-address";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -99,6 +101,19 @@ const options = () => screen.queryAllByRole("option");
 const selected = () =>
   document.getElementById(field().getAttribute("aria-activedescendant")!)
     ?.textContent;
+
+const sales: SearchScope = { kind: "place", id: "s", name: "Vertrieb" };
+function QuickSearch({
+  scope: initial,
+  ...props
+}: Omit<ComponentProps<typeof Dialog>, "onScope">) {
+  const [scope, setScope] = useState(initial);
+  return <Dialog {...props} scope={scope} onScope={setScope} />;
+}
+function InSales() {
+  useTellPlace(sales);
+  return null;
+}
 
 async function show() {
   const onClose = vi.fn();
@@ -265,5 +280,94 @@ describe("QuickSearch", () => {
     await asked[0]!.answer(new Response("{}", { status }));
     expect(screen.getByText(new RegExp(text))).toBeTruthy();
     expect(screen.queryByText(/Nichts gefunden|Noch nichts/)).toBeNull();
+  });
+
+  it("searches only in its scope, and leaves it with the same text", async () => {
+    const onClose = vi.fn();
+    render(
+      <QuickSearch scope={sales} withWorkspace={false} onClose={onClose} />,
+    );
+    await wait(0);
+    expect(asked[0]!.url.searchParams.get("place")).toBe("s");
+    await asked[0]!.answer(found([hit("1", "Zuletzt")]));
+    expect(screen.getByText("Zuletzt geändert")).toBeTruthy();
+    await type("wein");
+    expect(asked[1]!.url.searchParams.get("place")).toBe("s");
+    await asked[1]!.answer(found([]));
+    key("Enter", { ctrlKey: true });
+    expect(router.push).toHaveBeenCalledWith("/suche?q=wein&ort=s");
+
+    fireEvent.click(screen.getByRole("button", { name: "Überall suchen" }));
+    await wait();
+    expect(asked[2]!.url.searchParams.get("place")).toBeNull();
+    expect(asked[2]!.url.searchParams.get("archived")).toBe("false");
+    expect(asked[2]!.url.searchParams.get("q")).toBe("wein");
+    expect(screen.queryByRole("button", { name: /^In: / })).toBeNull();
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("leaves its scope with Backspace before the text, but not while it is held", async () => {
+    render(
+      <QuickSearch scope={sales} withWorkspace={false} onClose={vi.fn()} />,
+    );
+    await type("we");
+    key("Backspace");
+    (field() as HTMLInputElement).setSelectionRange(0, 0);
+    key("Backspace", { repeat: true });
+    expect(screen.getByRole("button", { name: /^In: Vertrieb/ })).toBeTruthy();
+    key("Backspace");
+    expect(screen.queryByRole("button", { name: /^In: / })).toBeNull();
+    expect((field() as HTMLInputElement).value).toBe("we");
+  });
+
+  it("offers the open place first, and still opens the first hit with Enter", async () => {
+    render(
+      <>
+        <InSales />
+        <QuickSearch withWorkspace={false} onClose={vi.fn()} />
+      </>,
+    );
+    await wait(0);
+    await asked[0]!.answer(found([hit("1"), hit("2")]));
+    expect(options()[0]!.textContent).toBe("Nur in Vertrieb suchen");
+    expect(selected()).toContain("1");
+    key("Enter");
+    expect(followed).toHaveLength(1);
+    key("ArrowUp");
+    key("Enter");
+    expect(followed).toHaveLength(1);
+    await wait(0);
+    expect(asked[1]!.url.searchParams.get("place")).toBe("s");
+    expect(options()).toHaveLength(2);
+  });
+
+  it("asks for a page with all below it, and for what is archived with its place", async () => {
+    const page: SearchScope = { kind: "page", id: "g", name: "Handbuch" };
+    render(
+      <QuickSearch scope={page} withWorkspace={false} onClose={vi.fn()} />,
+    );
+    await wait(0);
+    expect(asked[0]!.url.searchParams.get("page")).toBe("g");
+    expect(asked[0]!.url.searchParams.get("archived")).toBeNull();
+    expect(
+      screen
+        .getByRole("link", { name: "Suche mit Filtern öffnen" })
+        .getAttribute("href"),
+    ).toBe("/suche?page=g");
+    cleanup();
+    render(
+      <QuickSearch
+        scope={{ ...sales, archived: true }}
+        withWorkspace={false}
+        onClose={vi.fn()}
+      />,
+    );
+    await wait(0);
+    expect(asked[1]!.url.searchParams.get("archived")).toBeNull();
+    expect(
+      screen
+        .getByRole("link", { name: "Suche mit Filtern öffnen" })
+        .getAttribute("href"),
+    ).toBe("/suche?ort=s&zustand=archiviert");
   });
 });

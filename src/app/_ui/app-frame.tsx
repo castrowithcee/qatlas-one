@@ -24,6 +24,7 @@ import { AreaBar } from "./area-bar";
 import { areaOfPage, useAreaPages } from "./area-return";
 import { Button } from "./button";
 import { useUnreadMessages } from "./chat/use-unread-messages";
+import { ChatWindowPlace } from "./chat/window-state";
 import { CONTENT_ID } from "./content-id";
 import type { DeletedPlace } from "./deleted-workspaces";
 import { EdgeBack } from "./edge-back";
@@ -420,13 +421,19 @@ export function AppFrame({
                     isBelow
                   />
                 )}
-                {children}
+                <ChatWindowPlace
+                  value={isInstance ? null : (selected?.id ?? null)}
+                >
+                  {children}
+                </ChatWindowPlace>
               </PageLoading>
             </div>
           </div>
           {quickSearch.Dialog && (
             <quickSearch.Dialog
               projectId={projectOfPath(pathname)}
+              scope={quickSearch.scope}
+              onScope={quickSearch.setScope}
               withWorkspace={workspaces.length > 1}
               onClose={quickSearch.close}
             />

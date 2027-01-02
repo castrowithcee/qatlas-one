@@ -122,9 +122,12 @@ const RULES: [RegExp, Area[] | "all"][] = [
   ],
 
   // What an area brings to workflows.
-  [/^src\/lib\/tasks\/workflow\.ts$/, ["tasks", "automations"]],
-  [/^src\/lib\/bases\/workflow\.ts$/, ["bases", "automations"]],
-  [/^src\/lib\/notifications\/workflow\.ts$/, ["notifications", "automations"]],
+  [/^src\/lib\/tasks\/workflow(-steps)?\.ts$/, ["tasks", "automations"]],
+  [/^src\/lib\/bases\/workflow(-steps)?\.ts$/, ["bases", "automations"]],
+  [
+    /^src\/lib\/notifications\/workflow(-steps)?\.ts$/,
+    ["notifications", "automations"],
+  ],
   [/^src\/app\/_ui\/page-loading\//, ["frame", "components"]],
   [
     /^src\/(lib\/hover-cards\/|app\/hover-card\/|app\/_ui\/hover-|i18n\/messages\/\w+\/cards\.json$)/,

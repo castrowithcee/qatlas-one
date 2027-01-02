@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { AppFrame } from "@/app/_ui/app-frame";
+import { ChatWindowSlot } from "@/app/_ui/chat/chat-window-slot";
 import { devicePrefs } from "@/app/_ui/device-prefs";
 import { HoverCards } from "@/app/_ui/hover-cards";
 import { findPeopleAction } from "@/app/_ui/people-actions";
@@ -18,6 +19,7 @@ import { getFrameChoices } from "@/lib/accounts/frame-choices";
 import { readAuthEnv } from "@/lib/auth/config";
 import { getInstanceAdminStatus } from "@/lib/auth/instance-admin";
 import { requireSession } from "@/lib/auth/page";
+import { maxFileBytes } from "@/lib/files/upload";
 import { listPlaceSymbols } from "@/lib/symbols";
 import {
   currentActor,
@@ -126,6 +128,10 @@ export default async function AppLayout({
                 <PeopleProvider accountId={user.id} find={findPeopleAction}>
                   {children}
                   <HoverCards />
+                  <ChatWindowSlot
+                    account={{ id: user.id, name: user.name || user.email }}
+                    maxFileBytes={maxFileBytes()}
+                  />
                 </PeopleProvider>
               </OpenAsProvider>
             </ShortIdCodes>

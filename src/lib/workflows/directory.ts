@@ -75,7 +75,7 @@ export type StepType = {
   places: readonly PlaceKind[];
   settings: readonly Setting[];
   outlets: readonly Outlet[];
-  /** What later steps can use. */
+  /** What later steps can use. Of a trigger that an object sets off, that object comes first. */
   data: readonly StepData[];
 };
 
@@ -120,6 +120,15 @@ export function createDirectory(areas: readonly WorkflowArea[]): Directory {
     step: (type) => steps.get(type),
     object: (type) => objects.get(type),
   };
+}
+
+/** The type of the objects that set off a trigger, null for one that nothing of the app does. */
+export function objectOfTrigger(
+  { step, object }: Directory,
+  type: string,
+): string | null {
+  const first = step(type)?.data[0];
+  return first && object(first.type) ? first.type : null;
 }
 
 /** The outlets of a step as it is set up. */

@@ -16,6 +16,79 @@ import { solveSignIn } from "../integration/sign-in";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
+for (const { width, colorScheme } of [
+  { width: 390, colorScheme: "dark" },
+  { width: 1280, colorScheme: "light" },
+] as const) {
+  test(`chooses among 200 projects with the keyboard at ${width} pixels`, async ({
+    page,
+    member,
+  }) => {
+    sql(`INSERT INTO app.project (id, workspace_id, name)
+SELECT gen_random_uuid(), '${member.workspace.id}', 'Viel ' || lpad(n::text, 3, '0') FROM generate_series(1, 200) n;
+INSERT INTO app.project_member (project_id, workspace_id, user_id, role_id)
+SELECT id, workspace_id, '${member.userId}', (SELECT id FROM app.role WHERE workspace_id IS NULL AND key = 'project_editor')
+  FROM app.project WHERE workspace_id = '${member.workspace.id}' AND name LIKE 'Viel %';`);
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width, height: 800 });
+    await member.signIn();
+    await page.goto("/konto/tokens");
+    const add = button(page, "Agent");
+    await hydrated(add);
+    await add.press("Enter");
+    const agent = page.getByRole("dialog", { name: "Agent anlegen" });
+    await agent.getByRole("textbox", { name: /^Name/ }).fill("Vielleser");
+    await agent.getByRole("button", { name: "Anlegen" }).press("Enter");
+    await expect(agent).toHaveCount(0);
+    await button(page, "Aktionen für Vielleser").press("Enter");
+    await page.getByRole("menuitem", { name: "Token anlegen…" }).press("Enter");
+    const sheet = page.getByRole("dialog", { name: "Token für „Vielleser“" });
+    await sheet.getByRole("textbox", { name: /^Wo läuft er/ }).fill("Laptop");
+    await sheet
+      .getByRole("group", {
+        name: `Umfang im Workspace ${member.workspace.name}`,
+      })
+      .getByRole("button", { name: "Einzelne Orte" })
+      .press("Enter");
+    const choose = sheet.getByRole("button", { name: "Projekte wählen" });
+    await choose.press("Enter");
+    const search = sheet.getByRole("searchbox", {
+      name: "Projekte durchsuchen",
+    });
+    await expect(search).toBeFocused();
+    for (const name of ["Viel 117", "Viel 003"]) {
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type(name);
+      await page.keyboard.press("Enter");
+      await expect(sheet.getByRole("option", { name })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    }
+    await page.keyboard.press("Escape");
+    await expect(choose).toBeFocused();
+    await expect(
+      sheet
+        .getByRole("list", { name: "Gewählt: Projekte" })
+        .getByRole("listitem"),
+    ).toHaveCount(2);
+    expect(await sheet.getByRole("checkbox").count()).toBeLessThan(10);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+    await sheet.getByRole("button", { name: "Anlegen" }).press("Enter");
+    await expect(sheet.getByTestId("new-token")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("main")).toContainText(
+      `Projekt Viel 003 (Workspace ${member.workspace.name}), Projekt Viel 117`,
+    );
+  });
+}
+
 for (const width of [375, 1280]) {
   test(`manages an agent and its token with the keyboard at ${width} pixels`, async ({
     page,
@@ -73,11 +146,11 @@ for (const width of [375, 1280]) {
     await expect(sheet).toContainText(
       "Erscheint als Agent ‚Nachtlauf‘ für Browser",
     );
-    await expect(
-      sheet.getByRole("checkbox", {
-        name: `Workspace ${member.workspace.name}`,
-      }),
-    ).toBeChecked();
+    const chosen = (form: Locator, what: string) =>
+      form.getByRole("list", { name: `Gewählt: ${what}` });
+    await expect(chosen(sheet, "Workspaces")).toContainText(
+      member.workspace.name,
+    );
     await expect(
       sheet.getByRole("radio", { name: /^Alle Workspaces/ }),
     ).not.toBeChecked();
@@ -103,8 +176,21 @@ for (const width of [375, 1280]) {
     await expect(switchOf(sheet, "Importieren")).not.toBeChecked();
     await expect(sheet.getByText(/wirken erst, wenn/)).toBeHidden();
     await sheet
-      .getByRole("checkbox", { name: `Projekt ${member.project.name}` })
-      .press("Space");
+      .getByRole("group", {
+        name: `Umfang im Workspace ${member.workspace.name}`,
+      })
+      .getByRole("button", { name: "Einzelne Orte" })
+      .press("Enter");
+    const choose = sheet.getByRole("button", { name: "Projekte wählen" });
+    await choose.press("Enter");
+    const projects = sheet.getByRole("option", { name: member.project.name });
+    await expect(projects).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(projects).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Escape");
+    await expect(choose).toBeFocused();
+    await expect(chosen(sheet, "Projekte")).toContainText(member.project.name);
+    await noOverflow();
     await sheet.getByRole("button", { name: "Anlegen" }).press("Enter");
     const shown = sheet.getByTestId("new-token");
     await expect(shown).toHaveText(/^bkt_/);
@@ -139,9 +225,7 @@ for (const width of [375, 1280]) {
       const form = page.getByRole("dialog", {
         name: "Token „Laptop“ bearbeiten",
       });
-      await expect(
-        form.getByRole("checkbox", { name: `Projekt ${member.project.name}` }),
-      ).toBeChecked();
+      await expect(chosen(form, "Projekte")).toContainText(member.project.name);
       return form;
     };
     const saved = page.getByText("Das Token ist geändert.");
@@ -150,6 +234,9 @@ for (const width of [375, 1280]) {
     for (const area of areas) {
       await typeOption(level(less, area), "Kein Zugriff");
     }
+    await expect(
+      less.getByRole("button", { name: "Projekte wählen" }),
+    ).toBeHidden();
     await less.getByRole("button", { name: "Speichern" }).press("Enter");
     await expect(less.getByRole("alert")).toContainText(
       "mindestens einem Bereich",

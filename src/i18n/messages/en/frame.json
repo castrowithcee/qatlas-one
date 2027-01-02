@@ -182,6 +182,7 @@
     "toPlace": "Move to another place",
     "whoEdits": "Who may edit?",
     "history": "History",
+    "searchHere": "Search here",
     "link": "Link",
     "addProperty": "Add property",
     "exportArchive": "Export as archive",
@@ -287,5 +288,23 @@
       "rules": "Rules",
       "usedIn": "Used in"
     }
+  },
+  "chatWindow": {
+    "open": "Open chat in a small window",
+    "label": "Chat",
+    "choose": "Choose a conversation",
+    "channels": "Channels",
+    "direct": "Direct messages",
+    "unread": "{count} unread",
+    "openInChat": "Open in chat",
+    "close": "Close window",
+    "loading": "Loading …",
+    "failed": "The chat cannot be loaded right now."
+  },
+  "choice": {
+    "choose": "Choose {what}",
+    "chosen": "Chosen: {what}",
+    "remove": "Remove {name}",
+    "count": "{count} selected"
   }
 }

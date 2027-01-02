@@ -57,12 +57,12 @@ export const deletedTaskId = () =>
     described("The id of a task in the trash, or its short id such as WEB-12."),
     text({ deleted: true }),
   );
-/** The id of an object whose kind stands beside it. */
+/** The id of an object whose kind or type stands beside it. */
 export const linkedId = () =>
   mark(
     described("Of a task its short id such as WEB-12 as well."),
-    (value, idOf, { kind }) =>
-      kind === "task" ? text()(value, idOf, {}) : value,
+    (value, idOf, { kind, type }) =>
+      (kind ?? type) === "task" ? text()(value, idOf, {}) : value,
   );
 /** The query parameter for one of several tasks, or for none. */
 export const taskList = (description: string) =>

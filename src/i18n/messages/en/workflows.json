@@ -337,7 +337,8 @@
     "unknown_data": "“{setting}” names “{value}”. There is no such data.",
     "unavailable_data": "“{setting}” names “{value}”. That step does not come before on every way.",
     "unfit_data": "“{setting}” names “{value}”. That data does not fit here.",
-    "not_runnable": "This step cannot be carried out yet. So far only a trigger followed by one simple action can be published."
+    "unfit_comparison": "“{setting}” compares with “{value}”, which this data does not take.",
+    "in_and_after": "This step is on the way of a pass and on the way after the repetition. Remove one of the connections and add the step again for the other way."
   },
   "trash": {
     "title": "Workflows",
@@ -350,5 +351,49 @@
     "refused": "You lack the permission for that.",
     "signedOut": "You are not signed in any more. Sign in in a new tab and try again.",
     "unnamed": "Workflow"
+  },
+  "reasons": {
+    "manual": "The workflow is switched off.",
+    "access_lost": "The account that the run acts for may not manage this place any more.",
+    "field_unavailable": "A field that the step names is not there any more.",
+    "project_unavailable": "The project is gone, archived or out of reach of this account.",
+    "webhook_unavailable": "The webhook is not here any more.",
+    "base_restricted": "The base is restricted, and this account may not change its entries.",
+    "paused": "The workflow was switched off or halted.",
+    "changed": "The workflow was changed before the run began.",
+    "at_rest": "The place is archived or in the trash.",
+    "import": "The date had come already when an import brought it.",
+    "automation": "A workflow caused this, and that sets off no other one.",
+    "calculated": "The date had come already when a formula was calculated anew.",
+    "entry_unavailable": "The entry is gone or out of reach of this account.",
+    "base_locked": "The base is locked against changes.",
+    "not_editable": "This account may not change it.",
+    "missing_fields": "The task cannot be changed like that without other required fields.",
+    "value_unavailable": "The value cannot be chosen here.",
+    "recipient_unavailable": "The person may not see what it is about.",
+    "webhook_paused": "The webhook is paused or may not send here.",
+    "error": "An unexpected error. The step could not be carried out.",
+    "task_unavailable": "The task is gone or out of reach of this account.",
+    "unchanged": "The value was the same already.",
+    "no_recipient": "There is nobody whom the notification could reach.",
+    "object_unavailable": "What an earlier step brought is not there any more.",
+    "no_date": "There is no date that the run could wait for.",
+    "too_many_steps": "The run has more steps than a run may have. The operator sets the limit.",
+    "too_many_passes": "The list is longer than a repetition may be. The operator sets the limit."
+  },
+  "limits": {
+    "title": "Workflows",
+    "window": "Limits for workflows",
+    "summary": "{steps, number} steps per run",
+    "hint": "The limits stop a workflow that does too much: its run ends and tells why. When too many runs are under way in one place, further ones wait until one is done. A new limit counts at once.",
+    "steps": "Steps per run",
+    "passes": "Passes per repetition",
+    "runs": "Runs at the same time per place",
+    "range": "{label}: 1 to {max, number}.",
+    "whole": "Enter whole numbers within the allowed range.",
+    "saved": "Saved.",
+    "forbidden": "You do not have the permission for this.",
+    "conflict": "The limits have been changed meanwhile. Stored are: {stored}. Saving again replaces that.",
+    "save": "Save"
   }
 }
