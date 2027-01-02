@@ -59,16 +59,15 @@ export const IsRefreshing = createContext<{ readonly current: boolean }>({
 });
 
 /**
- * Where a plain click on a link in the text of a page leads within the app, null for any other one. Links with a
- * hash stay with the browser, which goes to the part of the page.
+ * Where a plain click on a link in a written text, of a page as of a comment, leads within the app, null for any
+ * other one. Links with a hash stay with the browser, which goes to the part of the page.
  */
 function contentAddress(event: MouseEvent): string | null {
   const { target, button, ctrlKey, metaKey, shiftKey, altKey } = event;
   if (event.defaultPrevented || button !== 0) return null;
   if (ctrlKey || metaKey || shiftKey || altKey) return null;
-  if (!(target instanceof Element) || !target.closest(".page-content")) {
-    return null;
-  }
+  if (!(target instanceof Element)) return null;
+  if (!target.closest(".page-content, [data-markdown]")) return null;
   const link = target.closest<HTMLAnchorElement>("a[href]");
   if (
     !link ||
