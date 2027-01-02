@@ -1,0 +1,76 @@
+name: Measure once
+on:
+  push:
+    branches: ["measure/**"]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      PGPASSWORD: local
+      BEFORE: e82583db2ec9ec932b90f337522f9bdde4fd362b
+      AFTER: ce4e49fa8aac3629181ada281562224b504a9364
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Bundle both
+        run: |
+          cp .github/measure-roles.sh "$RUNNER_TEMP/roles.sh"; chmod 755 "$RUNNER_TEMP/roles.sh"
+          for s in before after; do
+            [ $s = before ] && ref=$BEFORE || ref=$AFTER
+            git checkout -q --detach $ref
+            npx esbuild tests/load/measure.ts --bundle --platform=node --external:pg-native --outfile="$RUNNER_TEMP/$s.js"
+            git ls-tree --name-only $ref db/migrations/ | sort -t V -k2 -V > "$RUNNER_TEMP/$s.list"
+          done
+      - name: Database
+        run: |
+          docker run -d --name db -p 5432:5432 -e POSTGRES_PASSWORD=local -e POSTGRES_DB=old -e MIGRATOR_PASSWORD=local -e APP_PASSWORD=local \
+            -v "$RUNNER_TEMP/roles.sh:/docker-entrypoint-initdb.d/00.sh:ro" --shm-size=1g postgres:18.7-alpine
+          until psql -h 127.0.0.1 -U postgres -d old -c 'select 1' > /dev/null 2>&1; do sleep 2; done; sleep 3
+          apply() { while read -r f; do echo 'BEGIN;'; git show "$2:$f"; echo; echo 'COMMIT;'; done | psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -q -U buketz_migrator -d "$1" > /dev/null; }
+          apply old "$BEFORE" < "$RUNNER_TEMP/before.list"
+          export MEASURE_ADMIN_URL=postgres://postgres:local@127.0.0.1:5432/old MEASURE_APP_URL=postgres://buketz_app:local@127.0.0.1:5432/old
+          node "$RUNNER_TEMP/before.js" fill
+          psql -h 127.0.0.1 -U postgres -d old -c 'VACUUM ANALYZE'
+          psql -h 127.0.0.1 -U postgres -d postgres -c 'CREATE DATABASE new TEMPLATE old OWNER buketz_migrator'
+          comm -13 <(sort "$RUNNER_TEMP/before.list") <(sort "$RUNNER_TEMP/after.list") | sort -t V -k2 -V > "$RUNNER_TEMP/added.list"; cat "$RUNNER_TEMP/added.list"
+          apply new "$AFTER" < "$RUNNER_TEMP/added.list"
+          psql -h 127.0.0.1 -U postgres -d postgres -c 'CREATE DATABASE area TEMPLATE new OWNER buketz_migrator'
+          psql -h 127.0.0.1 -U postgres -d area -v ON_ERROR_STOP=1 -c "SET session_replication_role = replica; UPDATE app.api_token SET all_projects_in = workspace_ids, workspace_ids = '{}' WHERE cardinality(workspace_ids) = 1;"
+          for d in new area; do psql -h 127.0.0.1 -U postgres -d $d -c 'VACUUM ANALYZE'; done
+      - name: Measure in turns
+        run: |
+          for round in 1 2 3; do for d in old new area; do
+            js=after; [ $d = old ] && js=before
+            export MEASURE_ADMIN_URL=postgres://postgres:local@127.0.0.1:5432/$d MEASURE_APP_URL=postgres://buketz_app:local@127.0.0.1:5432/$d
+            echo "== $round $d"; node "$RUNNER_TEMP/$js.js" measure restricted | tee "$RUNNER_TEMP/$d.$round.txt"
+          done; done
+      - name: Compare
+        run: |
+          python3 - <<'PY'
+          import os
+          t=os.environ["RUNNER_TEMP"]
+          def read(d):
+              best={}
+              for r in (1,2,3):
+                  for l in open(f"{t}/{d}.{r}.txt"):
+                      c=[x.strip() for x in l.strip().strip("|").split(" | ")]
+                      if len(c)==5 and c[3].replace(".","").isdigit(): best.setdefault((c[0],c[1]),[]).append((float(c[3]),c[2]))
+              return {k:(sorted(v)[len(v)//2][0],v[0][1]) for k,v in best.items()}
+          o,n,a=read("old"),read("new"),read("area")
+          print("| Query | Account | old | new | area | flag |")
+          for k in o:
+              x,y,z=o[k][0],n[k][0],a[k][0]
+              f=" ".join(s for s,v in (("NEW",y),("AREA",z)) if v>x*1.1 and v>x+2)
+              same="" if o[k][1]==n[k][1]==a[k][1] else "RESULT DIFFERS"
+              print("|",k[0],"|",k[1],"|",x,"|",y,"|",z,"|",f,same,"|")
+          PY
