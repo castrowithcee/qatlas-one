@@ -3,6 +3,8 @@ import { WORKFLOW_DIRECTORY } from "@/lib/workflows/areas";
 import { arrange } from "@/lib/workflows/arrange";
 import type { Finding } from "@/lib/workflows/check";
 import type { WorkflowState } from "@/lib/workflows/operations";
+import type { WorkflowReason } from "@/lib/workflows/reasons";
+import type { RepeatRefusal } from "@/lib/workflows/runs";
 import { readWorkflow, type Workflow } from "@/lib/workflows/schema";
 import { describeFindings, loadWorkflowTexts } from "@/lib/workflows/texts";
 
@@ -20,6 +22,17 @@ export const described = async (findings: Finding[], document: Workflow) =>
     WORKFLOW_DIRECTORY,
     await loadWorkflowTexts("en"),
   );
+
+/** With the reason of each in words. */
+export async function explained<T extends { reason: WorkflowReason | null }>(
+  items: T[],
+): Promise<(T & { message: string | null })[]> {
+  const t = await loadWorkflowTexts("en");
+  return items.map((item) => ({
+    ...item,
+    message: item.reason && t(`reasons.${item.reason}`),
+  }));
+}
 
 /** With positions, or without any. */
 export const positioned = (
@@ -59,6 +72,8 @@ type Refusal =
   | { status: "version_conflict"; currentVersion: number }
   | { status: "invalid"; message: string }
   | { status: "unusable"; stepId: string; message: string }
+  | { status: "unfit_object"; wanted: string | null }
+  | { status: RepeatRefusal }
   | { status: "incomplete"; findings: Finding[]; document: Workflow };
 
 export async function throwWorkflowRefusal(refusal: Refusal): Promise<never> {
@@ -82,6 +97,39 @@ export async function throwWorkflowRefusal(refusal: Refusal): Promise<never> {
     case "incomplete":
       throw errors.workflowIncomplete(
         await described(refusal.findings, refusal.document),
+      );
+    case "unfit_object":
+      throw errors.invalidRequest(
+        refusal.wanted === null
+          ? "Nothing that an object is chosen for sets off this workflow."
+          : `The trigger needs an object of type '${refusal.wanted}'.`,
+        "object.type",
+      );
+    case "not_failed":
+      throw errors.conflict("Only a run that failed can go on again.");
+    case "not_repeatable":
+      throw errors.conflict(
+        "This run cannot go on: nothing tells any more from where.",
+        undefined,
+        "Let the workflow be set off anew.",
+      );
+    case "paused":
+      throw errors.conflict(
+        "The workflow is off, so none of its runs can go on.",
+        undefined,
+        "Switch it on first.",
+      );
+    case "at_rest":
+      throw errors.conflict(
+        "The place of the workflow is archived or in the trash, so none of its runs can go on.",
+        undefined,
+        "Restore the place first.",
+      );
+    case "access_lost":
+      throw errors.conflict(
+        "The account that the run acts for may not manage the place any more, and a run never acts for another one.",
+        undefined,
+        "Let the workflow be set off anew.",
       );
     case "no_draft":
       throw errors.conflict(

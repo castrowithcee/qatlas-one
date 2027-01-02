@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
+import { createBaseEntry } from "@/lib/bases";
 import { createTask } from "@/lib/tasks";
 import {
   createWorkflow,
@@ -133,6 +134,21 @@ export async function addTask(title: string, fields = {}): Promise<string> {
   const made = await createTask(member, team.project, { title, ...fields });
   if (made.status !== "created") throw new Error(JSON.stringify(made));
   return made.task.id;
+}
+
+export async function addWine(values: Record<string, unknown>) {
+  const made = await createBaseEntry(member, team.base, wines.id, {
+    values: values as never,
+  });
+  if (made.status !== "created") throw new Error(JSON.stringify(made));
+  return made.entry.id;
+}
+/** A webhook of the project for its tasks. Nobody listens at the address. */
+export function addWebhook(): string {
+  const id = randomUUID();
+  admin(`INSERT INTO app.webhook (id, workspace_id, project_id, account_id, url, secret, events)
+  VALUES ('${id}', '${ws.own}', '${team.project}', '${ids.member}', 'https://example.test/', '${id}', '{task.created}');`);
+  return id;
 }
 
 /** Carries out what is due until nothing is, or only so many steps. */

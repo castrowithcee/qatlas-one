@@ -93,7 +93,7 @@ export const toState = ({ stepTypes, ...row }: StateRow): WorkflowState => ({
   trigger: triggerOfTypes(stepTypes),
 });
 
-async function selectState(
+export async function selectState(
   client: PoolClient,
   placeId: string,
   id: string,
@@ -120,7 +120,7 @@ async function told(
 }
 
 type Documents = { published: Workflow | null; draft: Workflow | null };
-const selectDocuments = async (
+export const selectDocuments = async (
   client: PoolClient,
   id: string,
 ): Promise<Documents> =>

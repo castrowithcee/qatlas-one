@@ -42,18 +42,23 @@ const TEST_HANDLERS: AreaHandlers = {
         };
       },
     },
-    /** Does nothing, except for a 2. */
+    /** Does nothing, and fails for a 2. */
     "test.refuse": {
       async run({ text }, { two }) {
-        if ((await text(two)) === "2") throw new Refused("value_unavailable");
+        if ((await text(two)) === "2" && !disturb.accepts)
+          throw new Refused("value_unavailable");
         return {};
       },
     },
   },
 };
 
-/** Set by a test to end a step after its work, as if the worker or its connection had gone. */
-export const disturb: { after?: ((type: string) => void) | undefined } = {};
+export const disturb: {
+  /** Ends a step after its work, as if the worker or its connection had gone. */
+  after?: ((type: string) => void) | undefined;
+  /** Whether test.refuse takes a 2 after all. */
+  accepts?: boolean;
+} = {};
 
 /** For vi.mock of the modules with what workflows are made of. */
 export const withTestSteps = ({ WORKFLOW_DIRECTORY }: typeof Areas) => ({

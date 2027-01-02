@@ -25,8 +25,18 @@ ALTER TABLE app.automation_run
   ADD COLUMN revision   integer NOT NULL DEFAULT 0,
   -- Of a run that waits for its time.
   ADD COLUMN wakes_at   timestamptz,
+  -- When somebody let a failed run go on, who it was, and step_count at that time. What had failed by then is done again.
+  ADD COLUMN repeated_at   timestamptz,
+  ADD COLUMN repeated_by   uuid REFERENCES app.auth_user (id) ON DELETE SET NULL,
+  ADD COLUMN repeated_from integer,
+  -- Of a step that is done again: its way ends with its own pass, this deep. The passes after that are done already.
+  ADD COLUMN within     integer,
   ADD COLUMN is_begun   boolean GENERATED ALWAYS AS (began_at IS NOT NULL) STORED,
-  ADD CHECK (began_at IS NULL OR number IS NOT NULL);
+  ADD CHECK (began_at IS NULL OR number IS NOT NULL),
+  -- 'test:' and an id: a test, see app.begin_automation_test.
+  DROP CONSTRAINT automation_run_occasion_check,
+  ADD CONSTRAINT automation_run_occasion_check
+    CHECK (occasion ~ '^(event:[0-9a-f-]{36}|test:[0-9a-f-]{36}|day:\d{4,}-\d{2}-\d{2})$');
 DROP INDEX app.automation_run_waiting_idx;
 -- Of each workflow the one that is next, among those that have begun and among the others.
 CREATE INDEX automation_run_waiting_idx ON app.automation_run (automation_id, is_begun, next_attempt_at, seq)
@@ -35,6 +45,9 @@ CREATE INDEX automation_run_waiting_idx ON app.automation_run (automation_id, is
 CREATE INDEX automation_run_active_idx ON app.automation_run (automation_id)
   WHERE status = 'waiting' AND is_begun AND wakes_at IS NULL;
 CREATE INDEX automation_run_account_idx ON app.automation_run (account_id) WHERE account_id IS NOT NULL;
+CREATE INDEX automation_run_repeated_by_idx ON app.automation_run (repeated_by) WHERE repeated_by IS NOT NULL;
+-- For who looks for what went wrong.
+CREATE INDEX automation_run_failed_idx ON app.automation_run (automation_id, seq) WHERE status = 'failed';
 CREATE INDEX automation_run_token_idx ON app.automation_run (token_id) WHERE token_id IS NOT NULL;
 DROP INDEX app.automation_run_created_at_idx;
 CREATE INDEX automation_run_finished_at_idx ON app.automation_run (finished_at);
@@ -60,6 +73,8 @@ CREATE TABLE app.automation_run_step (
   reason      text,
   -- What later steps know of it: references and small values, never a copy of what an object holds.
   data        jsonb       NOT NULL DEFAULT '{}',
+  -- The objects that it worked with, as references by the setting that names them.
+  uses        jsonb       NOT NULL DEFAULT '{}',
   -- Of a repetition: what it goes through.
   items       jsonb,
   item_count  integer,
@@ -91,6 +106,47 @@ REVOKE EXECUTE ON FUNCTION app.end_automation_steps() FROM PUBLIC;
 CREATE TRIGGER automation_run_ended AFTER UPDATE OF status ON app.automation_run
   FOR EACH ROW WHEN (OLD.status = 'waiting' AND NEW.status <> 'waiting' AND OLD.began_at IS NOT NULL)
   EXECUTE FUNCTION app.end_automation_steps();
+
+-- A test of a workflow carries out its steps in one transaction that is taken back, so that it cannot differ from a run.
+-- Nothing may keep what it did, whatever goes wrong there.
+CREATE FUNCTION app.refuse_kept_test() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  RAISE EXCEPTION 'a test of a workflow leaves nothing behind';
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION app.refuse_kept_test() FROM PUBLIC;
+CREATE CONSTRAINT TRIGGER automation_run_tested AFTER INSERT ON app.automation_run DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (starts_with(NEW.occasion, 'test:')) EXECUTE FUNCTION app.refuse_kept_test();
+
+-- As before, and a test takes no number, which the next task would lack: a sequence takes nothing back.
+CREATE OR REPLACE FUNCTION app.number_tasks() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  INSERT INTO app.task_number (project_id, number, task_id, workspace_id, is_origin)
+    SELECT c.project_id, CASE WHEN NULLIF(current_setting('app.automation_test', true), '') IS NULL
+                              THEN nextval(app.task_number_sequence(c.project_id)::regclass)
+                              ELSE 2000000000 + floor(random() * 100000000) END, c.task_id, c.workspace_id, c.is_origin
+      FROM (SELECT a.project_id, a.task_id, a.workspace_id,
+                   row_number() OVER (PARTITION BY a.task_id ORDER BY pl.area_id IS NOT NULL, a.position) = 1
+                     AND NOT EXISTS (SELECT 1 FROM app.task_number n WHERE n.task_id = a.task_id)
+                     AND NOT EXISTS (
+                       SELECT 1 FROM app.task_project o
+                        WHERE o.task_id = a.task_id
+                          -- Not asked by the task, which would read all that were added for each of them.
+                          AND (o.task_id, o.project_id) NOT IN (SELECT x.task_id, x.project_id FROM added x)) AS is_origin
+              FROM added a JOIN app.place pl ON pl.id = a.project_id
+             WHERE NOT EXISTS (SELECT 1 FROM app.task_number n
+                                WHERE n.task_id = a.task_id AND n.project_id = a.project_id)
+             ORDER BY a.position) c
+    ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END;
+$$;
 
 -- ------------------------------------------------------------------------------------- what is a rule
 
@@ -290,6 +346,30 @@ BEGIN
 END;
 $$;
 
+-- What a step has to know of its run.
+CREATE FUNCTION app.automation_step_state(w app.automation_run, rule app.automation) RETURNS jsonb
+  LANGUAGE sql STABLE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT jsonb_build_object(
+    'revision', w.revision, 'stepId', w.next_step, 'pass', to_jsonb(w.pass), 'within', COALESCE(w.within, 0),
+    -- Of a run that somebody let go on those since then.
+    'stepCount', w.step_count - COALESCE(w.repeated_from - 1, 0),
+    'placeId', rule.place_id, 'workspaceId', rule.workspace_id,
+    'objectType', w.object_type, 'objectId', w.object_id, 'happenedAt', w.happened_at,
+    'accountZone', z.own,
+    'zone', COALESCE((SELECT app.zone_or_default(b.time_zone) FROM app.base b WHERE b.id = rule.place_id), z.own),
+    'now', clock_timestamp(),
+    -- When the step began that had to wait.
+    'since', (SELECT s.started_at FROM app.automation_run_step s
+               WHERE s.run_id = w.id AND s.step_id = w.next_step AND s.pass = w.pass AND s.status = 'running'),
+    'loops', (SELECT COALESCE(jsonb_agg(jsonb_build_object('stepId', s.step_id, 'pass', to_jsonb(s.pass), 'count', s.item_count)
+                                        ORDER BY s.n), '[]')
+                FROM app.automation_run_step s WHERE s.run_id = w.id AND s.status = 'running' AND s.items IS NOT NULL))
+    FROM (SELECT app.zone_or_default((SELECT t.time_zone FROM app.account_time_zone t WHERE t.account_id = w.account_id))) z (own)
+$$;
+REVOKE EXECUTE ON FUNCTION app.automation_step_state(app.automation_run, app.automation) FROM PUBLIC;
+
 -- Begins the transaction of the step that is next, as the account that the run acts for, and begins the run with the
 -- first one. Names the workflow to the transaction, so that nothing it does sets off another one and the histories know
 -- what it was. NULL when there is nothing to do here: another worker has it, or it may not go on. expected: the revision
@@ -302,7 +382,6 @@ DECLARE
   rule     app.automation;
   pending  app.automation_run;
   document jsonb;
-  own_zone text;
 BEGIN
   SELECT r.* INTO rule FROM app.automation r
    WHERE r.id = (SELECT w.automation_id FROM app.automation_run w WHERE w.id = run) FOR KEY SHARE;
@@ -337,23 +416,9 @@ BEGIN
   document := CASE WHEN pending.number = rule.published_number THEN rule.published
                    ELSE (SELECT v.document FROM app.automation_version v
                           WHERE v.automation_id = rule.id AND v.number = pending.number) END;
-  own_zone := app.zone_or_default((SELECT z.time_zone FROM app.account_time_zone z WHERE z.account_id = pending.account_id));
   PERFORM set_config('buketz.automation', rule.id::text, true),
           set_config('app.acting_scope', COALESCE(pending.token_id::text, ''), true);
-  RETURN jsonb_build_object(
-    'revision', pending.revision, 'document', document,
-    'stepId', pending.next_step, 'pass', to_jsonb(pending.pass), 'stepCount', pending.step_count,
-    'placeId', rule.place_id, 'workspaceId', rule.workspace_id,
-    'objectType', pending.object_type, 'objectId', pending.object_id, 'happenedAt', pending.happened_at,
-    'accountZone', own_zone,
-    'zone', COALESCE((SELECT app.zone_or_default(b.time_zone) FROM app.base b WHERE b.id = rule.place_id), own_zone),
-    'now', clock_timestamp(),
-    -- When the step began that had to wait.
-    'since', (SELECT s.started_at FROM app.automation_run_step s
-               WHERE s.run_id = run AND s.step_id = pending.next_step AND s.pass = pending.pass AND s.status = 'running'),
-    'loops', (SELECT COALESCE(jsonb_agg(jsonb_build_object('stepId', s.step_id, 'pass', to_jsonb(s.pass), 'count', s.item_count)
-                                        ORDER BY s.n), '[]')
-                FROM app.automation_run_step s WHERE s.run_id = run AND s.status = 'running' AND s.items IS NOT NULL));
+  RETURN app.automation_step_state(pending, rule) || jsonb_build_object('document', document);
 END;
 $$;
 
@@ -364,7 +429,7 @@ CREATE OR REPLACE FUNCTION app.begun_automation_run(run uuid) RETURNS app.automa
 AS $$
   SELECT w FROM app.automation_run w
    WHERE w.id = run AND w.status = 'waiting' AND w.automation_id::text = current_setting('buketz.automation', true)
-     AND w.account_id = app.acting_account() AND app.acting_token() IS NULL
+     AND w.account_id = app.acting_account() AND (app.acting_token() IS NULL OR starts_with(w.occasion, 'test:'))
 $$;
 
 -- What a step brought that came before the next one, in the same pass or around it. item: that of the pass, when the
@@ -380,11 +445,25 @@ AS $$
    WHERE s.status <> 'failed'
 $$;
 
+-- Makes a step that failed the one that is next. It gets a new line in the log, before those that follow it now.
+CREATE FUNCTION app.repeat_automation_step(failed app.automation_run_step) RETURNS void
+  LANGUAGE plpgsql VOLATILE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  DELETE FROM app.automation_run_step s WHERE s.run_id = failed.run_id AND s.n = failed.n;
+  UPDATE app.automation_run w SET next_step = failed.step_id, pass = failed.pass, within = cardinality(failed.pass)
+   WHERE w.id = failed.run_id;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION app.repeat_automation_step(app.automation_run_step) FROM PUBLIC;
+
 -- Writes what became of the step and what comes next, in the transaction of the step. its:
 --   status, outlet, reason, data, items, startedAt: of the step
 --   wakesAt: it is not done yet and goes on then
 --   closed: the repetitions that are over with it
 --   next, pass: what comes now, without next the run is over
+--   uses: the objects that it worked with
 --   actions: the steps that do something, to tell whether there was anything to do
 --   ends: true when the step failed in a way that ends the run as a whole
 CREATE FUNCTION app.note_automation_step(run uuid, its jsonb) RETURNS void
@@ -395,6 +474,7 @@ DECLARE
   w        CONSTANT app.automation_run := app.begun_automation_run(run);
   moment   CONSTANT timestamptz := clock_timestamp();
   is_known boolean;
+  again    app.automation_run_step;
   why      text;
 BEGIN
   IF w.id IS NULL THEN
@@ -402,15 +482,15 @@ BEGIN
   END IF;
   UPDATE app.automation_run_step s
      SET status = its ->> 'status', outlet = its ->> 'outlet', reason = its ->> 'reason',
-         data = COALESCE(NULLIF(its -> 'data', 'null'), '{}'),
+         data = COALESCE(NULLIF(its -> 'data', 'null'), '{}'), uses = COALESCE(its -> 'uses', '{}'),
          finished_at = CASE WHEN its ->> 'status' <> 'running' THEN moment END
    WHERE s.run_id = run AND s.step_id = w.next_step AND s.pass = w.pass AND s.status = 'running';
   is_known := FOUND;
   IF NOT is_known THEN
     INSERT INTO app.automation_run_step
-      (run_id, n, step_id, pass, status, outlet, reason, data, items, item_count, started_at, finished_at)
+      (run_id, n, step_id, pass, status, outlet, reason, data, uses, items, item_count, started_at, finished_at)
     VALUES (run, w.step_count + 1, w.next_step, w.pass, its ->> 'status', its ->> 'outlet', its ->> 'reason',
-            COALESCE(NULLIF(its -> 'data', 'null'), '{}'), NULLIF(its -> 'items', 'null'),
+            COALESCE(NULLIF(its -> 'data', 'null'), '{}'), COALESCE(its -> 'uses', '{}'), NULLIF(its -> 'items', 'null'),
             jsonb_array_length(NULLIF(its -> 'items', 'null')), (its ->> 'startedAt')::timestamptz,
             CASE WHEN its ->> 'status' <> 'running' THEN moment END);
   END IF;
@@ -420,13 +500,24 @@ BEGIN
   UPDATE app.automation_run x
      SET step_count = x.step_count + (NOT is_known)::integer, revision = x.revision + 1, attempts = 0,
          wakes_at = (its ->> 'wakesAt')::timestamptz, next_attempt_at = COALESCE((its ->> 'wakesAt')::timestamptz, moment),
-         next_step = CASE WHEN its ->> 'wakesAt' IS NOT NULL THEN x.next_step ELSE its ->> 'next' END,
+         -- One that is ended as a whole keeps its place, to go on from there when somebody lets it.
+         next_step = CASE WHEN its ->> 'wakesAt' IS NOT NULL OR its ->> 'ends' = 'true' THEN x.next_step ELSE its ->> 'next' END,
          pass = CASE WHEN its ->> 'wakesAt' IS NOT NULL OR its ->> 'next' IS NULL THEN x.pass
                      ELSE ARRAY(SELECT p.at::integer FROM jsonb_array_elements_text(its -> 'pass') WITH ORDINALITY p (at, n)
                                  ORDER BY p.n) END
    WHERE x.id = run;
   IF its ->> 'wakesAt' IS NOT NULL OR its ->> 'next' IS NOT NULL THEN
     RETURN;
+  END IF;
+
+  IF its ->> 'ends' IS DISTINCT FROM 'true' THEN
+    -- What else is to be done again.
+    SELECT s.* INTO again FROM app.automation_run_step s
+     WHERE s.run_id = run AND s.status = 'failed' AND s.n <= w.repeated_from ORDER BY s.n LIMIT 1;
+    IF FOUND THEN
+      PERFORM app.repeat_automation_step(again);
+      RETURN;
+    END IF;
   END IF;
 
   -- What ended the run as a whole, otherwise where it went wrong first.
@@ -476,6 +567,98 @@ BEGIN
   UPDATE app.automation_run w SET status = 'failed', reason = 'error', finished_at = clock_timestamp()
    WHERE w.id = run AND w.status = 'waiting' AND w.revision = expected;
 END;
+$$;
+
+-- Lets a failed run go on from what failed, with the version, the account and the token that it began with. What was done
+-- stays done. Of a repetition only the passes that failed are gone through again. expected: the revision that somebody saw,
+-- so that one failure is repeated once. Returns why it cannot, NULL when it goes on.
+CREATE FUNCTION app.repeat_automation_run(run uuid, expected integer) RETURNS text
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  rule   app.automation;
+  w      app.automation_run;
+  failed app.automation_run_step;
+BEGIN
+  -- Until the end nobody switches it off, which would not find a run that goes on only then.
+  SELECT r.* INTO rule FROM app.automation r
+   WHERE r.id = (SELECT x.automation_id FROM app.automation_run x WHERE x.id = run) AND r.deleted_at IS NULL FOR SHARE;
+  IF NOT FOUND OR app.acting_account() IS NULL OR NOT app.has_place_permission(rule.place_id, 'project.manage')
+     OR NOT app.acting_token_may_automate() THEN
+    RETURN 'not_found';
+  END IF;
+  SELECT x.* INTO w FROM app.automation_run x WHERE x.id = run FOR UPDATE;
+  IF w.revision <> expected THEN
+    RETURN 'changed';
+  ELSIF w.status <> 'failed' THEN
+    RETURN 'not_failed';
+  ELSIF app.is_automation_at_rest(rule) THEN
+    RETURN 'at_rest';
+  ELSIF rule.paused_at IS NOT NULL OR app.automation_fault(rule) IS NOT NULL THEN
+    RETURN 'paused';
+  ELSIF w.began_at IS NOT NULL AND app.automation_fault(w.account_id, rule.place_id, NULL, '{}') IS NOT NULL THEN
+    RETURN 'access_lost';
+  END IF;
+  -- Where it was ended as a whole, otherwise what failed first.
+  SELECT s.* INTO failed FROM app.automation_run_step s
+   WHERE s.run_id = run AND s.status = 'failed' AND w.next_step IS NULL ORDER BY s.n LIMIT 1;
+  IF w.began_at IS NULL OR (w.next_step IS NULL AND NOT FOUND)
+     OR (w.number <> rule.published_number AND NOT EXISTS (
+       SELECT 1 FROM app.automation_version v WHERE v.automation_id = rule.id AND v.number = w.number)) THEN
+    RETURN 'not_repeatable';
+  END IF;
+  UPDATE app.automation_run x
+     SET status = 'waiting', reason = NULL, finished_at = NULL, attempts = 0, next_attempt_at = clock_timestamp(),
+         wakes_at = NULL, revision = x.revision + 1, repeated_at = clock_timestamp(), repeated_by = app.acting_account(),
+         repeated_from = x.step_count
+   WHERE x.id = run;
+  IF w.next_step IS NULL THEN
+    PERFORM app.repeat_automation_step(failed);
+  ELSE
+    DELETE FROM app.automation_run_step s
+     WHERE s.run_id = run AND s.step_id = w.next_step AND s.pass = w.pass AND s.status = 'failed';
+    UPDATE app.automation_run_step s SET status = 'running', finished_at = NULL
+     WHERE s.run_id = run AND s.status = 'canceled';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+-- ------------------------------------------------------------------------------------- a test
+
+-- Begins a test of a workflow in the transaction of whoever wants it, who has to take all of it back: for the acting
+-- account within the rights of its token, whatever it changes sets nothing off. Returns the id of its run.
+CREATE FUNCTION app.begin_automation_test(of_automation uuid, first_step text, about_type text, about uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  rule app.automation;
+  run  CONSTANT uuid := gen_random_uuid();
+BEGIN
+  SELECT r.* INTO rule FROM app.automation r WHERE r.id = of_automation AND r.deleted_at IS NULL;
+  IF NOT FOUND OR app.acting_account() IS NULL OR NOT app.has_place_permission(rule.place_id, 'project.manage')
+     OR NOT app.acting_token_may_automate() THEN
+    RAISE EXCEPTION 'no workflow to test' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM set_config('buketz.automation', rule.id::text, true), set_config('app.automation_test', run::text, true);
+  INSERT INTO app.automation_run (id, automation_id, workspace_id, object_type, object_id, occasion, happened_at,
+                                  began_at, account_id, number, next_step)
+  VALUES (run, rule.id, rule.workspace_id, about_type, about, 'test:' || run, clock_timestamp(),
+          clock_timestamp(), app.acting_account(), COALESCE(rule.published_number, 0), first_step);
+  RETURN run;
+END;
+$$;
+
+-- As app.begin_automation_step for the next step of a test, NULL when it is over.
+CREATE FUNCTION app.next_automation_test_step(run uuid) RETURNS jsonb
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT app.automation_step_state(w, r)
+    FROM app.begun_automation_run(run) w JOIN app.automation r ON r.id = w.automation_id
+   WHERE starts_with(w.occasion, 'test:')
 $$;
 
 -- ------------------------------------------------------------------------------------- what a run sends

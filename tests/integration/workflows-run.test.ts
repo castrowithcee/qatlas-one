@@ -7,11 +7,12 @@ import {
   it,
   vi,
 } from "vitest";
-import { randomUUID } from "node:crypto";
-import { createBaseEntry, getBaseEntry } from "@/lib/bases";
-import { admin, ids, sql, team, ws } from "./persoenlicher-bereich-daten";
+import { getBaseEntry } from "@/lib/bases";
+import { ids, sql, team, ws } from "./persoenlicher-bereich-daten";
 import {
   addTask,
+  addWebhook,
+  addWine,
   base,
   create,
   expectRuns,
@@ -36,13 +37,6 @@ beforeAll(setUpRuns);
 afterEach(reset);
 afterAll(tearDownRuns);
 
-const addWine = async (values: Record<string, unknown>) => {
-  const made = await createBaseEntry(member, team.base, wines.id, {
-    values: values as never,
-  });
-  if (made.status !== "created") throw new Error(JSON.stringify(made));
-  return made.entry.id;
-};
 describe("the way of a run", () => {
   it("follows conditions, adds a task, tells of it and sets fields, all from data of earlier steps", async () => {
     const of = await publish(
@@ -152,9 +146,7 @@ describe("the way of a run", () => {
   });
 
   it("tells an account and calls a webhook about what an earlier step brought", async () => {
-    const hook = randomUUID();
-    admin(`INSERT INTO app.webhook (id, workspace_id, project_id, account_id, url, secret, events)
-      VALUES ('${hook}', '${ws.own}', '${team.project}', '${ids.member}', 'https://example.test/', '${hook}', '{task.created}');`);
+    const hook = addWebhook();
     const of = await publish(
       flow(
         [

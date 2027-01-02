@@ -35,14 +35,20 @@ export const repeats = (
  */
 export function goOn(
   workflow: Workflow,
-  from: { stepId: string; outlet: string | null; pass: number[] },
+  from: {
+    stepId: string;
+    outlet: string | null;
+    pass: number[];
+    /** The way ends with its pass this deep, for a step that is done again after the other passes. */
+    within?: number;
+  },
   loops: readonly Loop[],
 ): Position {
-  const { stepId, outlet } = from;
+  const { stepId, outlet, within = 0 } = from;
   let { pass } = from;
   let next = outlet === null ? null : follow(workflow, stepId, outlet);
   const closed: string[] = [];
-  while (next === null && pass.length > 0) {
+  while (next === null && pass.length > within) {
     const around = pass.slice(0, -1);
     const at = pass.at(-1)!;
     const loop = loops.find((one) => one.pass.length === around.length);

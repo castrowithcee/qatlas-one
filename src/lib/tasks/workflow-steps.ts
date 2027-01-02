@@ -20,6 +20,7 @@ import { readValue } from "@/lib/workflows/data";
 import { asFieldValue, plain, takesComparison } from "@/lib/workflows/found";
 import {
   Refused,
+  selectNamed,
   type AreaHandlers,
   type Found,
   type StepHandler,
@@ -34,6 +35,7 @@ import {
 } from ".";
 import { selectInTaskLists } from "./lists";
 import { PRIORITY_LABELS, type TaskDate } from "./rules";
+import { shortIdSql } from "./short-id";
 import { personSql } from "./sql";
 
 /** Carrying out what projects and their tasks bring to workflows, see workflow.ts. */
@@ -401,6 +403,12 @@ async function findField(
 export const TASK_HANDLERS: AreaHandlers = {
   objects: {
     task: {
+      name: (client, ids) =>
+        selectNamed(
+          client,
+          `SELECT t.id, t.title, ${shortIdSql("t.id")} AS "shortId" FROM task t WHERE t.id = ANY ($1::uuid[]) AND t.deleted_at IS NULL`,
+          ids,
+        ),
       read: readTask,
       find: async ({ client, place }, { placeId }, field) =>
         placeId === undefined
@@ -408,6 +416,12 @@ export const TASK_HANDLERS: AreaHandlers = {
           : findField(client, place.workspaceId, placeId, field),
     },
     project: {
+      name: (client, ids) =>
+        selectNamed(
+          client,
+          "SELECT id, name AS title FROM project WHERE id = ANY ($1::uuid[])",
+          ids,
+        ),
       async read({ client }, id) {
         const { rows } = await client.query<{ name: string }>(
           "SELECT name FROM project WHERE id = $1",

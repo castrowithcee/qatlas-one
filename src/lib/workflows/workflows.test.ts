@@ -17,6 +17,7 @@ import {
   readWorkflow,
   type Workflow,
 } from "./schema";
+import { WORKFLOW_REASONS } from "./reasons";
 import {
   describeDirectory,
   describeFindings,
@@ -678,6 +679,7 @@ describe("the texts", () => {
       for (const code of FINDING_CODES) {
         t(`findings.${code}`, { setting: "", value: "", outlets: "" });
       }
+      for (const reason of WORKFLOW_REASONS) t(`reasons.${reason}`);
       expect(missing).toEqual([]);
       // Plain data, as the API answers with it.
       expect(JSON.parse(JSON.stringify(described))).toEqual(described);

@@ -20,6 +20,7 @@ import { readValue } from "@/lib/workflows/data";
 import { asFieldValue, plain, takesComparison } from "@/lib/workflows/found";
 import {
   Refused,
+  selectNamed,
   type AreaHandlers,
   type Found,
   type KnownField,
@@ -137,6 +138,12 @@ function textOf(
 }
 
 const named = (table: "base" | "base_table") => ({
+  name: (client: PoolClient, ids: string[]) =>
+    selectNamed(
+      client,
+      `SELECT id, name AS title${table === "base" ? "" : ', base_id AS "baseId"'} FROM ${table} WHERE id = ANY ($1::uuid[])`,
+      ids,
+    ),
   async read({ client }: StepRun, id: string): Promise<Found> {
     const { rows } = await client.query<{ name: string }>(
       `SELECT name FROM ${table} WHERE id = $1`,
@@ -312,6 +319,16 @@ const SET_FIELD: StepHandler = {
 export const BASE_HANDLERS: AreaHandlers = {
   objects: {
     entry: {
+      // The title is empty when it has no name.
+      name: (client, ids) =>
+        selectNamed(
+          client,
+          `SELECT e.id, e.base_id AS "baseId", e.table_id AS "tableId", COALESCE((
+                    SELECT app.base_entry_name(f.id, f.type, e.doc) #>> '{}' FROM base_field f
+                     WHERE f.table_id = e.table_id ORDER BY f.position, f.id LIMIT 1), '') AS title
+             FROM base_entry e WHERE e.id = ANY ($1::uuid[])`,
+          ids,
+        ),
       read: readEntry,
       find: async ({ client }, { tableId }, field) =>
         tableId === undefined ? undefined : findField(client, tableId, field),

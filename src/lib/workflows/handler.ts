@@ -1,13 +1,11 @@
 import type { PoolClient } from "pg";
 import type { Checked, Place } from "@/lib/automations/check";
 import type { Actor } from "@/lib/auth/actor";
-import type { BaseFailureReason } from "@/lib/automations/base-rules";
-import type {
-  AutomationPauseReason,
-  FailureReason,
-} from "@/lib/automations/rules";
+import type { BASE_CANCEL_REASONS } from "@/lib/automations/base-rules";
+import type { NOTHING_TO_DO } from "@/lib/automations/rules";
 import type { BaseComparison } from "@/lib/bases/rules";
 import type { FieldValue } from "@/lib/fields/value";
+import type { WorkflowReason } from "./reasons";
 import type { WorkflowStep } from "./schema";
 
 /**
@@ -24,6 +22,8 @@ export type Settings = WorkflowStep["settings"];
 
 /** An object, by its type in the directory. */
 export type Reference = { type: string; id: string };
+export const isReference = (value: unknown): value is Reference =>
+  typeof value === "object" && value !== null && "id" in value;
 /** What a step remembers for later ones, by the name of the data in the directory. */
 export type StepData = Record<string, Reference | Reference[] | FieldValue>;
 
@@ -41,17 +41,14 @@ export type Found = {
   isLike?: (wanted: string) => Promise<boolean>;
 };
 
-/** Why a step failed, besides the reasons of rules. */
-export type StepFailure =
-  | FailureReason
-  | BaseFailureReason
-  | Exclude<AutomationPauseReason, "manual" | "access_lost">
-  /** What an earlier step named is not there any more. */
-  | "object_unavailable"
-  /** There is no date to wait for. */
-  | "no_date"
-  | "too_many_steps"
-  | "too_many_passes";
+/** Why a step failed: of the reasons those that no state of the workflow as a whole is behind. */
+export type StepFailure = Exclude<
+  WorkflowReason,
+  | "manual"
+  | "access_lost"
+  | (typeof BASE_CANCEL_REASONS)[number]
+  | (typeof NOTHING_TO_DO)[number]
+>;
 
 /** The step cannot be done, now or later. Takes back what it may have done. */
 export class Refused extends Error {
@@ -123,8 +120,22 @@ export type StepHandler = {
   /** What is known of the objects that it brings, by the name of the data. */
   knows?: (placeId: string, settings: Settings) => Record<string, Known>;
   run: (run: StepRun, settings: Settings) => Promise<StepResult>;
+  /**
+   * In place of run in a test, which carries out the steps and takes everything back at its end. Needed only for what the
+   * end of a transaction does not take back, and changes as little as reading does.
+   */
+  test?: (run: StepRun, settings: Settings) => Promise<StepResult>;
+};
+/** An object as the log names it to who may read it, with what it takes to open it. */
+export type Named = {
+  title: string;
+  shortId?: string | null;
+  baseId?: string;
+  tableId?: string;
 };
 export type ObjectHandler = {
+  /** Those that the acting account can read, by their ids. One in the trash is none of them. */
+  name: (client: PoolClient, ids: string[]) => Promise<Map<string, Named>>;
   /** Fails when the object is out of reach or has no such field. */
   read: (run: StepRun, id: string, field: string) => Promise<Found>;
   /** Null when it has no such field. Undefined when nobody can tell yet. */
@@ -142,6 +153,16 @@ export type Handlers = {
   step: (type: string) => StepHandler | undefined;
   object: (type: string) => ObjectHandler | undefined;
 };
+
+/** For the name of an object handler, from a query with its id among the columns. */
+export async function selectNamed(
+  client: PoolClient,
+  sql: string,
+  ids: string[],
+): Promise<Map<string, Named>> {
+  const { rows } = await client.query<Named & { id: string }>(sql, [ids]);
+  return new Map(rows.map(({ id, ...named }) => [id, named]));
+}
 
 export function createHandlers(areas: readonly AreaHandlers[]): Handlers {
   const steps = new Map(areas.flatMap((area) => Object.entries(area.steps)));

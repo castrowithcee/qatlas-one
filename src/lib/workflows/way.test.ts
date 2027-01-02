@@ -83,6 +83,17 @@ describe("where a run goes", () => {
     });
   });
 
+  it("ends with its pass when it is done again alone", () => {
+    const again = (stepId: string, pass: number[], within: number) =>
+      goOn(workflow, { stepId, outlet: "next", pass, within }, [outer, inner]);
+    expect(again("mark", [1, 1], 2)).toEqual({
+      ...{ next: null, pass: [1, 1], closed: [] },
+    });
+    // A repetition within that pass has all of its own.
+    expect(again("mark", [1, 1], 1)).toMatchObject({ pass: [1, 2] });
+    expect(again("tell", [1], 1)).toMatchObject({ next: null, pass: [1] });
+  });
+
   it("repeats nothing without items or a way for each", () => {
     expect(repeats(workflow, "outer", [1])).toBe(true);
     expect(repeats(workflow, "outer", [])).toBe(false);
