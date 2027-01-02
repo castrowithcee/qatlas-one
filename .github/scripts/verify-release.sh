@@ -32,10 +32,13 @@ check_notes() {
 check_notes notes "$NOTES"
 
 # matching-refs answers with an empty list instead of an error when the tag does not exist.
-tags="$(gh api "repos/$REPO/git/matching-refs/tags/$VERSION" --jq '.[].ref')"
-if grep -qxF "refs/tags/$VERSION" <<< "$tags"; then
+tags="$(gh api --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")')"
+if grep -qxF "$VERSION" <<< "$tags"; then
   refuse "tag $VERSION exists already, a version number is never reused"
 fi
+# "~" sorts before the end, as a pre-release comes before its version.
+highest="$(printf '%s\n' "$tags" "$VERSION" | grep -E "$semver" | tr - '~' | LC_ALL=C sort -V | tail -n 1 | tr '~' -)"
+[ "$highest" = "$VERSION" ] || refuse "$VERSION is lower than $highest, which exists already"
 
 if [ -z "$COMMIT" ]; then
   candidates="$(gh api "repos/$REPO/commits?sha=main&per_page=50" --jq '.[].sha')"
@@ -59,15 +62,17 @@ esac
 state="$(final_check "$COMMIT")"
 [ "$state" = success ] || refuse "final-check of $COMMIT is $state, a release needs it green"
 
+# package.json only holds the major version: its checks allow breaks of published interfaces before v1, but not after.
 package="$(gh api -H "Accept: application/vnd.github.raw+json" "repos/$REPO/contents/package.json?ref=$COMMIT" --jq .version)"
-[ "$VERSION" = "v$package" ] || refuse "$VERSION does not match version $package in package.json of $COMMIT"
+[ "${VERSION%%.*}" = "v${package%%.*}" ] || refuse "$VERSION does not match major version ${package%%.*} in package.json of $COMMIT"
 
+number="${VERSION#v}"
 for image in $IMAGES; do
-  if answer="$(docker buildx imagetools inspect "$image:$package" 2>&1)"; then
-    refuse "$image:$package exists already, a version is never overwritten"
+  if answer="$(docker buildx imagetools inspect "$image:$number" 2>&1)"; then
+    refuse "$image:$number exists already, a version is never overwritten"
   fi
   # Anything but a clear "not found" could hide an existing version.
-  [[ "$answer" == *": not found"* ]] || refuse "cannot tell whether $image:$package exists: $answer"
+  [[ "$answer" == *": not found"* ]] || refuse "cannot tell whether $image:$number exists: $answer"
 done
 
 echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
