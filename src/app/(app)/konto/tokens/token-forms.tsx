@@ -75,7 +75,7 @@ export function CreateTokenForm({
     scope: workspaces.length > 0 ? ["some"] : [],
     workspace: workspaces.filter(({ id }) => id === from).map(({ id }) => id),
   };
-  const { shown, form } = useDraft(initial, {
+  const { shown, form, edit } = useDraft(initial, {
     answer: state,
     unsaved: state?.entered && { ...EMPTY, ...state.entered },
     fields: (values) => values,
@@ -108,6 +108,7 @@ export function CreateTokenForm({
       <input type="hidden" name="agentId" value={agent.id} />
       <TokenFields
         {...{ shown, workspaces, most }}
+        onEdit={() => edit((values) => values)}
         refusal={state?.tone === "error" ? state : null}
         expiry={
           <ExpiryField
@@ -243,7 +244,7 @@ export function EditTokenForm({
   );
   // The answer whose question is closed.
   const [answered, setAnswered] = useState<ChangeTokenState>(null);
-  const { shown, form } = useDraft(valuesOf(token), {
+  const { shown, form, edit } = useDraft(valuesOf(token), {
     answer: state,
     unsaved: state?.entered && { ...EMPTY, ...state.entered },
     fields: (values) => values,
@@ -264,6 +265,7 @@ export function EditTokenForm({
         <input type="hidden" name="version" value={shown.version![0]} />
         <TokenFields
           {...{ shown, workspaces, most }}
+          onEdit={() => edit((values) => values)}
           held={heldOf(token.scope, workspaces)}
           stored={token.limits}
           readOnlyFromBefore={isReadOnlyFromBefore(token)}

@@ -279,5 +279,11 @@
       "rules": "Rules",
       "usedIn": "Used in"
     }
+  },
+  "choice": {
+    "choose": "Choose {what}",
+    "chosen": "Chosen: {what}",
+    "remove": "Remove {name}",
+    "count": "{count} selected"
   }
 }

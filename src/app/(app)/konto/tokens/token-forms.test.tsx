@@ -3,12 +3,12 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { selectOf } from "@/app/_ui/select-test";
+import { renderWithTexts as render } from "@/i18n/test-texts";
 import { createAgent, deleteAgent, changeAgent } from "@/lib/agents";
 import { changeConnection, endConnection } from "@/lib/assistants";
 import { actorLabel } from "@/lib/tasks/actor-label";
@@ -71,6 +71,43 @@ const switches = () =>
   );
 const click = (element: HTMLElement) =>
   act(async () => void fireEvent.click(element));
+/** What the list of chosen ones says, per entry. */
+const chosenOf = (what: string) => {
+  const list = screen.queryByRole("list", {
+    name: `Gewählt: ${what}`,
+    hidden: true,
+  });
+  return list
+    ? within(list)
+        .getAllByRole("listitem", { hidden: true })
+        .map((item) => item.querySelector("span.flex-1")!.textContent)
+    : [];
+};
+const remove = (name: string) =>
+  click(
+    screen.getByRole("button", { name: `${name} entfernen`, hidden: true }),
+  );
+const single = (workspace: string) =>
+  click(
+    within(
+      screen.getByRole("group", {
+        name: `Umfang im Workspace ${workspace}`,
+        hidden: true,
+      }),
+    ).getByRole("button", { name: "Einzelne Orte", hidden: true }),
+  );
+const openPicker = async (what: string) => {
+  await click(
+    screen.getByRole("button", { name: `${what} wählen`, hidden: true }),
+  );
+  await screen.findByRole(
+    "listbox",
+    { name: what, hidden: true },
+    { timeout: 5000 },
+  );
+};
+const pick = (name: RegExp) =>
+  click(screen.getByRole("option", { name, hidden: true }));
 const submit = () =>
   act(async () => {
     fireEvent.submit(document.querySelector("form")!);
@@ -118,7 +155,7 @@ it("keeps the restrictions of a token after a refusal and names a wrong limit", 
   await choose("Chat", "write");
   fireEvent.click(input("checkbox", /^Exportieren/));
   // The only workspace is preset.
-  expect(input("checkbox", /^Workspace W/).checked).toBe(true);
+  expect(chosenOf("Workspaces")).toEqual(["W"]);
   fireEvent.input(input("spinbutton", /^Anfragen/), { target: { value: "0" } });
 
   vi.mocked(createApiToken).mockResolvedValue({
@@ -142,7 +179,7 @@ it("keeps the restrictions of a token after a refusal and names a wrong limit", 
   expect(levels()).toEqual(["edit", "none", "edit"]);
   expect(level("Chat").value).toBe("write");
   expect(switches()).toEqual([true, true, false, false]);
-  expect(input("checkbox", /^Workspace W/).checked).toBe(true);
+  expect(chosenOf("Workspaces")).toEqual(["W"]);
   const requests = input("spinbutton", /^Anfragen/);
   expect(requests.value).toBe("0");
   expect(requests.getAttribute("aria-invalid")).toBe("true");
@@ -224,7 +261,7 @@ it("asks before it revokes a token, and offers nothing for a revoked one", async
   );
 });
 
-it("offers own projects and bases apart from those of the team", () => {
+it("offers own projects and bases apart from those of the team", async () => {
   const project = { archived: false, personal: false };
   render(
     <CreateTokenForm
@@ -254,19 +291,20 @@ it("offers own projects and bases apart from those of the team", () => {
       most={{ requests: 600, changes: 6000, concurrent: 10 }}
     />,
   );
-  expect(
-    screen
-      .getAllByRole("checkbox", { name: /Projekt / })
-      .map((box) => box.closest("label")!.textContent),
-  ).toEqual(["Projekt Zaun", "Persönliches Projekt Garten"]);
-  expect(
-    screen
-      .getAllByRole("checkbox", { name: /Base / })
-      .map((box) => box.closest("label")!.textContent),
-  ).toEqual([
-    "Base Lager",
-    "Base Alt (archiviert)",
-    "Persönliche Base Lesestoff",
+  // The only workspace is preset.
+  await single("W");
+  const names = (what: string) =>
+    within(screen.getByRole("listbox", { name: what, hidden: true }))
+      .getAllByRole("option", { hidden: true })
+      .map((option) => option.textContent);
+  await openPicker("Projekte");
+  expect(names("Projekte")).toEqual(["Zaun", "Gartenpersönlich"]);
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await openPicker("Bases");
+  expect(names("Bases")).toEqual([
+    "Lager",
+    "Altarchiviert",
+    "Lesestoffpersönlich",
   ]);
 });
 
@@ -316,9 +354,7 @@ it("presets the workspace somebody comes from and keeps a choice after a refusal
     );
   };
   const boxes = () =>
-    ["A", "B"].map(
-      (name) => input("checkbox", new RegExp(`^Workspace ${name}`)).checked,
-    );
+    ["A", "B"].map((name) => chosenOf("Workspaces").includes(name));
   for (const last of [null, "/hinweise", "/workspaces/fremd/projekte"]) {
     open(last);
     expect(boxes(), String(last)).toEqual([false, false]);
@@ -332,7 +368,7 @@ it("presets the workspace somebody comes from and keeps a choice after a refusal
   open("/hinweise", "b");
   expect(boxes()).toEqual([false, true]);
 
-  fireEvent.click(input("checkbox", /^Workspace B/));
+  await remove("B");
   vi.mocked(createApiToken).mockResolvedValue({ status: "empty_scope" });
   await submit();
   expect(boxes()).toEqual([false, false]);
@@ -343,8 +379,10 @@ it("presets the workspace somebody comes from and keeps a choice after a refusal
     "mindestens einen",
   );
 
-  // Behind "all" the ticked boxes do not count.
-  fireEvent.click(input("checkbox", /^Workspace A/));
+  // Behind "all" what is chosen does not count.
+  await click(screen.getByRole("button", { name: "Workspaces wählen" }));
+  await screen.findByRole("listbox", { hidden: true }, { timeout: 5000 });
+  await pick(/^A$/);
   fireEvent.click(screen.getByRole("radio", { name: /^Alle Workspaces/ }));
   await submit();
   expect(createApiToken).toHaveBeenLastCalledWith(
@@ -453,11 +491,11 @@ it("changes a token from what it is, and asks before it gets more", async () => 
   expect(unchanged.rights).toBeUndefined();
   vi.mocked(changeApiToken).mockClear();
   // No preset of the workspace that somebody comes from.
-  expect(input("checkbox", /^Workspace B/).checked).toBe(false);
-  expect(input("checkbox", /^Projekt Zaun/).checked).toBe(true);
-  expect(input("checkbox", /^Projekt nicht mehr erreichbar/).checked).toBe(
-    true,
-  );
+  expect(chosenOf("Workspaces")).toEqual(["A"]);
+  expect(chosenOf("Projekte")).toEqual(["Zaun"]);
+  expect(chosenOf("Nicht mehr erreichbar")).toEqual([
+    "Projekt nicht mehr erreichbar",
+  ]);
   const requests = input("spinbutton", /^Anfragen/);
   expect([requests.value, requests.max]).toEqual(["900", "900"]);
 
@@ -477,7 +515,7 @@ it("changes a token from what it is, and asks before it gets more", async () => 
   });
   await submit();
   const sent = {
-    ...{ version: 4, projectIds: ["p", "x"] },
+    ...{ version: 4, projectIds: ["x", "p"] },
     levels: { projects: "read", knowledge: "read", bases: "edit" },
     rights: { delete: false, export: true, import: false, automate: false },
     ...{ allWorkspaces: false, workspaceIds: [] },
