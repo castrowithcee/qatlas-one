@@ -37,8 +37,11 @@ if grep -qxF "$VERSION" <<< "$tags"; then
   refuse "tag $VERSION exists already, a version number is never reused"
 fi
 # "~" sorts before the end, as a pre-release comes before its version.
-highest="$(printf '%s\n' "$tags" "$VERSION" | grep -E "$semver" | tr - '~' | LC_ALL=C sort -V | tail -n 1 | tr '~' -)"
-[ "$highest" = "$VERSION" ] || refuse "$VERSION is lower than $highest, which exists already"
+highest_of() {
+  printf '%s\n' "$@" | { grep -E "$semver" || true; } | tr - '~' | LC_ALL=C sort -V | tail -n 1 | tr '~' -
+}
+latest="$(highest_of "$tags")"
+[ "$(highest_of "$tags" "$VERSION")" = "$VERSION" ] || refuse "$VERSION is lower than $latest, which exists already"
 
 if [ -z "$COMMIT" ]; then
   candidates="$(gh api "repos/$REPO/commits?sha=main&per_page=50" --jq '.[].sha')"
@@ -58,6 +61,15 @@ case "$relation" in
   ahead | identical) ;;
   *) refuse "commit $COMMIT is not on main" ;;
 esac
+
+# Servers update to the highest version on their own, and an older state cannot read a newer database.
+if [ -n "$latest" ]; then
+  relation="$(gh api "repos/$REPO/compare/$latest...$COMMIT" --jq .status)" || refuse "cannot compare $COMMIT with $latest"
+  case "$relation" in
+    ahead | identical) ;;
+    *) refuse "commit $COMMIT does not contain $latest" ;;
+  esac
+fi
 
 state="$(final_check "$COMMIT")"
 [ "$state" = success ] || refuse "final-check of $COMMIT is $state, a release needs it green"
