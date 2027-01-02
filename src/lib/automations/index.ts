@@ -36,6 +36,7 @@ import {
   isId,
   MAX_AUTOMATIONS,
   NOTHING_TO_DO,
+  TRIGGER_TYPES,
   type AutomationAction,
   type AutomationPauseReason,
   type AutomationRunReason,
@@ -56,8 +57,8 @@ export * from "./buttons";
  *
  * A rule acts for the account that created it or changed it last, also after the token has ended with which it did so.
  * As it could do more than that token, the token only sets up what it may do itself. What sets a rule off arises in the
- * database (app.raise_automations, app.follow_base_changes, app.raise_due_automations), the worker carries it out (see
- * lib/workflows/run.ts).
+ * database (app.raise_automations, app.raise_comment_automations, app.follow_base_changes, app.raise_due_automations),
+ * the worker carries it out (see lib/workflows/run.ts).
  */
 
 type Rule = {
@@ -79,6 +80,8 @@ type Rule = {
 };
 export type Automation = Rule & {
   projectId: string;
+  /** Whether there is anything to switch on. */
+  published: boolean;
   /** Null before it is published, or when it is none of a rule. */
   trigger: AutomationTrigger | null;
   action: VisibleAction | null;
@@ -167,8 +170,8 @@ const TRIGGER_VALUE_SQL =
   "CASE WHEN a.trigger_value IS NULL THEN '{}' ELSE jsonb_build_object('value', a.trigger_value) END";
 const PROJECT: Shown<Automation> = {
   place: "project",
-  columns: `a.place_id AS "projectId",
-  CASE WHEN a.trigger_type IS NOT NULL THEN jsonb_build_object('type', a.trigger_type)
+  columns: `a.place_id AS "projectId", a.published IS NOT NULL AS published,
+  CASE WHEN a.trigger_type IN (${TRIGGER_TYPES.map((type) => `'${type}'`).join(", ")}) THEN jsonb_build_object('type', a.trigger_type)
     || CASE WHEN a.trigger_field IS NULL THEN '{}' ELSE jsonb_build_object('field', a.trigger_field) END
     || ${TRIGGER_VALUE_SQL} END AS trigger`,
   object: `(SELECT json_build_object('type', r.object_type, 'id', t.id, 'shortId', ${shortIdSql("t.id")}, 'title', t.title)

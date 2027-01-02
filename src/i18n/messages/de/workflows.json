@@ -16,6 +16,8 @@
     "value": "Wert eines Felds",
     "task": "Aufgabe",
     "project": "Projekt",
+    "section": "Abschnitt",
+    "comment": "Kommentar",
     "entry": "Eintrag",
     "table": "Tabelle",
     "base": "Base"
@@ -36,6 +38,13 @@
     "project": {
       "name": "Name des Projekts"
     },
+    "section": {
+      "name": "Name des Abschnitts"
+    },
+    "comment": {
+      "text": "Text",
+      "author": "Geschrieben von"
+    },
     "entry": {
       "name": "Name des Eintrags"
     },
@@ -50,6 +59,8 @@
     "task": "Aufgabe",
     "project": "Projekt",
     "day": "Tag",
+    "section": "Abschnitt",
+    "comment": "Kommentar",
     "entry": "Eintrag",
     "table": "Tabelle",
     "base": "Base",
@@ -145,6 +156,20 @@
         "label": "Aufgabe angelegt",
         "help": "Eine Aufgabe entsteht in diesem Projekt. Eine vorhandene aufzunehmen zählt nicht."
       },
+      "added": {
+        "label": "Aufgabe ins Projekt aufgenommen",
+        "help": "Eine bestehende Aufgabe kommt in dieses Projekt. Hier angelegte zählen nicht."
+      },
+      "section_entered": {
+        "label": "Aufgabe in einen Abschnitt verschoben",
+        "help": "Eine Aufgabe wird in einen Abschnitt dieses Projekts verschoben.",
+        "settings": {
+          "sectionId": {
+            "label": "Abschnitt",
+            "help": "Ohne Angabe zählt jeder Abschnitt."
+          }
+        }
+      },
       "status_changed": {
         "label": "Status geändert",
         "help": "Der Status einer Aufgabe dieses Projekts ändert sich.",
@@ -168,6 +193,14 @@
           }
         }
       },
+      "changed": {
+        "label": "Aufgabe geändert",
+        "help": "Irgendein Feld einer Aufgabe dieses Projekts ändert sich, auch der Status, aber nicht die Beschreibung. Was zusammen gespeichert wird, zählt einmal. Anlegen zählt nicht."
+      },
+      "commented": {
+        "label": "Kommentar geschrieben",
+        "help": "Jemand schreibt einen Kommentar zu einer Aufgabe dieses Projekts. Bearbeiten und Löschen zählen nicht."
+      },
       "planned_reached": {
         "label": "Termin einer Aufgabe erreicht",
         "help": "Der Termin einer offenen Aufgabe dieses Projekts ist da, ein Tag ohne Uhrzeit mit seinem Beginn."
@@ -188,7 +221,7 @@
           },
           "value": {
             "label": "Wert",
-            "help": "Etiketten ersetzen die der Aufgabe."
+            "help": "Etiketten ersetzen die der Aufgabe. Termin und Deadline nehmen einen Tag als YYYY-MM-DD oder ein Datum aus Daten. Ist der Tag erreicht, den ein Workflow gesetzt hat, startet das keinen weiteren."
           }
         }
       },
@@ -377,6 +410,7 @@
     "unchanged": "Der Wert stand schon so da.",
     "no_recipient": "Es gibt niemanden, den der Hinweis erreichen könnte.",
     "object_unavailable": "Was ein früherer Schritt geliefert hat, ist nicht mehr da.",
+    "comment_unavailable": "Der Kommentar ist nicht mehr da oder für dieses Konto nicht erreichbar.",
     "no_date": "Es gibt kein Datum, auf das der Lauf warten könnte.",
     "too_many_steps": "Der Lauf hat mehr Schritte, als ein Lauf haben darf. Die Grenze stellt der Betreiber ein.",
     "too_many_passes": "Die Liste ist länger, als eine Wiederholung haben darf. Die Grenze stellt der Betreiber ein."

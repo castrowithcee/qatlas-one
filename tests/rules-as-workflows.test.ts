@@ -20,6 +20,7 @@ import {
 import { BASE_TRIGGER_TYPES } from "@/lib/automations/base-rules";
 import {
   ACTION_TYPES,
+  DATE_FIELDS,
   SETTABLE_FIELDS,
   TRIGGER_FIELDS,
   TRIGGER_TYPES,
@@ -144,6 +145,36 @@ describe("a workflow as a rule", () => {
     expect(
       changed(({ steps }) => steps.push({ ...steps[1]!, id: "more" })),
     ).toBeNull();
+  });
+});
+
+describe("a workflow of a project that is no rule", () => {
+  const rule = PROJECT_RULES.find(({ action }) => action.type === "notify")!;
+  it.each([
+    "task.added",
+    "task.section_entered",
+    "task.changed",
+    "task.commented",
+  ])("has the trigger %s", (type) => {
+    const workflow = workflowOfRule(rule);
+    workflow.steps[0] = { id: "trigger", type, settings: {} };
+    expect(checkWorkflow(workflow, "project", WORKFLOW_DIRECTORY)).toEqual([]);
+    expect(ruleOfWorkflow(workflow)).toBeNull();
+    expect(
+      checkWorkflow(workflow, "base", WORKFLOW_DIRECTORY).map(
+        ({ code }) => code,
+      ),
+    ).toEqual(["wrong_place"]);
+  });
+
+  it.each(DATE_FIELDS)("sets %s", (field) => {
+    const sets = { task: "trigger.task", field, value: "2027-01-02" };
+    const workflow = workflowOfRule(rule);
+    workflow.steps[1] = {
+      ...{ id: "action", type: "task.set_field", settings: sets },
+    };
+    expect(checkWorkflow(workflow, "project", WORKFLOW_DIRECTORY)).toEqual([]);
+    expect(ruleOfWorkflow(workflow)).toBeNull();
   });
 });
 

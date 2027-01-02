@@ -16,6 +16,8 @@
     "value": "Value of a field",
     "task": "Task",
     "project": "Project",
+    "section": "Section",
+    "comment": "Comment",
     "entry": "Entry",
     "table": "Table",
     "base": "Base"
@@ -36,6 +38,13 @@
     "project": {
       "name": "Name of the project"
     },
+    "section": {
+      "name": "Name of the section"
+    },
+    "comment": {
+      "text": "Text",
+      "author": "Written by"
+    },
     "entry": {
       "name": "Name of the entry"
     },
@@ -50,6 +59,8 @@
     "task": "Task",
     "project": "Project",
     "day": "Day",
+    "section": "Section",
+    "comment": "Comment",
     "entry": "Entry",
     "table": "Table",
     "base": "Base",
@@ -145,6 +156,20 @@
         "label": "Task created",
         "help": "A task is created in this project. Adding an existing one does not count."
       },
+      "added": {
+        "label": "Task added to the project",
+        "help": "An existing task comes into this project. Creating one here does not count."
+      },
+      "section_entered": {
+        "label": "Task moved to a section",
+        "help": "A task is moved to a section of this project.",
+        "settings": {
+          "sectionId": {
+            "label": "Section",
+            "help": "Without it every section counts."
+          }
+        }
+      },
       "status_changed": {
         "label": "Status changed",
         "help": "The status of a task of this project changes.",
@@ -168,6 +193,14 @@
           }
         }
       },
+      "changed": {
+        "label": "Task changed",
+        "help": "Any field of a task of this project changes, its status included but not its description. Everything that is saved together counts once. Creating the task does not count."
+      },
+      "commented": {
+        "label": "Comment written",
+        "help": "Somebody writes a comment on a task of this project. Editing and deleting one do not count."
+      },
       "planned_reached": {
         "label": "Planned date of a task reached",
         "help": "The planned date of an open task of this project has come, a day without a time at its beginning."
@@ -188,7 +221,7 @@
           },
           "value": {
             "label": "Value",
-            "help": "Labels replace those of the task."
+            "help": "Labels replace those of the task. Planned date and deadline take a day as YYYY-MM-DD or a date from data. When the day comes that a workflow set, that sets off no other one."
           }
         }
       },
@@ -377,6 +410,7 @@
     "unchanged": "The value was the same already.",
     "no_recipient": "There is nobody whom the notification could reach.",
     "object_unavailable": "What an earlier step brought is not there any more.",
+    "comment_unavailable": "The comment is gone or out of reach of this account.",
     "no_date": "There is no date that the run could wait for.",
     "too_many_steps": "The run has more steps than a run may have. The operator sets the limit.",
     "too_many_passes": "The list is longer than a repetition may be. The operator sets the limit."

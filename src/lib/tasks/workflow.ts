@@ -1,4 +1,8 @@
-import { SETTABLE_FIELDS, TRIGGER_FIELDS } from "@/lib/automations/rules";
+import {
+  DATE_FIELDS,
+  SETTABLE_FIELDS,
+  TRIGGER_FIELDS,
+} from "@/lib/automations/rules";
 import {
   EVERYWHERE,
   ONE_WAY,
@@ -13,17 +17,16 @@ const BY_ID = "customFields.";
 /** Longer than a title, as the places for data take more room than what they stand for. */
 const MAX_TITLE_TEXT = 5_000;
 
-const TRIGGER: Pick<StepType, "kind" | "places" | "outlets"> & {
-  data: readonly StepData[];
-} = {
+const DATA: readonly StepData[] = [
+  { name: "task", type: "task" },
+  { name: "project", type: "project" },
+  { name: "day", type: "date" },
+];
+const TRIGGER: Pick<StepType, "kind" | "places" | "outlets" | "data"> = {
   kind: "trigger",
   places: ["project"],
   outlets: ONE_WAY,
-  data: [
-    { name: "task", type: "task" },
-    { name: "project", type: "project" },
-    { name: "day", type: "date" },
-  ],
+  data: DATA,
 };
 
 export const TASK_WORKFLOW = {
@@ -46,9 +49,26 @@ export const TASK_WORKFLOW = {
       byId: BY_ID,
     },
     { type: "project", fields: [{ name: "name", type: "text" }] },
+    { type: "section", fields: [{ name: "name", type: "text" }] },
+    {
+      type: "comment",
+      fields: [
+        { name: "text", type: "text" },
+        { name: "author", type: "person" },
+      ],
+    },
   ],
   steps: [
     { ...TRIGGER, type: "task.created", settings: [] },
+    { ...TRIGGER, type: "task.added", settings: [] },
+    {
+      ...TRIGGER,
+      type: "task.section_entered",
+      settings: [
+        { name: "sectionId", kind: "id", of: "section", optional: true },
+      ],
+      data: [...DATA, { name: "section", type: "section" }],
+    },
     {
       ...TRIGGER,
       type: "task.status_changed",
@@ -70,6 +90,13 @@ export const TASK_WORKFLOW = {
         { name: "value", kind: "value", of: "field", optional: true },
       ],
     },
+    { ...TRIGGER, type: "task.changed", settings: [] },
+    {
+      ...TRIGGER,
+      type: "task.commented",
+      settings: [],
+      data: [...DATA, { name: "comment", type: "comment" }],
+    },
     { ...TRIGGER, type: "task.planned_reached", settings: [] },
     { ...TRIGGER, type: "task.deadline_reached", settings: [] },
     {
@@ -82,7 +109,7 @@ export const TASK_WORKFLOW = {
           name: "field",
           kind: "field",
           of: "task",
-          names: SETTABLE_FIELDS,
+          names: [...SETTABLE_FIELDS, ...DATE_FIELDS],
           byId: BY_ID,
           fits: "settable",
         },

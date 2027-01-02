@@ -19,6 +19,7 @@ import {
 import { clientHasProjectPermission } from "@/lib/permissions";
 import { AGENT_SQL, resolveAgent, type TaskAgent } from "./agent";
 import { ATTACHMENT_SQL, type TaskAttachment } from "./attachments";
+import { confirmDates } from "./automated-dates";
 import { CLAIM_SQL, type Claim } from "./claim";
 import { DEPENDENCY_SQL, type TaskDependencies } from "./dependencies";
 import { requestMissingPreviews, textLinkAddresses } from "@/lib/link-previews";
@@ -1032,6 +1033,7 @@ export async function storeTaskChange(
       );
     }
     const task = (await selectTask(client, taskId)) as Task;
+    await confirmDates(client, taskId, content, before, task);
     // Before anything is recorded, because the foreign keys may wait for a target.
     // shortcut: two tasks that start to link each other at the same moment can deadlock there, one
     // of the two changes then fails; lock per workspace if that shows up.

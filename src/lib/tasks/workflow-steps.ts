@@ -9,12 +9,17 @@ import {
 import {
   customFieldId,
   fitTitle,
+  isDateField,
   isId,
   type AutomationTrigger,
   type FailureReason,
 } from "@/lib/automations/rules";
 import { checkFieldFilter } from "@/lib/fields";
-import type { FieldType, FieldValue } from "@/lib/fields/value";
+import {
+  isCalendarDate,
+  type FieldType,
+  type FieldValue,
+} from "@/lib/fields/value";
 import { clientHasProjectPermission } from "@/lib/permissions";
 import { readValue } from "@/lib/workflows/data";
 import { asFieldValue, plain, takesComparison } from "@/lib/workflows/found";
@@ -23,6 +28,7 @@ import {
   selectNamed,
   type AreaHandlers,
   type Found,
+  type Settings,
   type StepHandler,
   type StepRun,
 } from "@/lib/workflows/handler";
@@ -33,12 +39,16 @@ import {
   type ChangeTaskResult,
   type TaskField,
 } from ".";
+import { actorLabel } from "./actor-label";
+import { getComment } from "./comments";
 import { selectInTaskLists } from "./lists";
 import { PRIORITY_LABELS, type TaskDate } from "./rules";
 import { shortIdSql } from "./short-id";
 import { personSql } from "./sql";
 
 /** Carrying out what projects and their tasks bring to workflows, see workflow.ts. */
+
+const MAX_COMMENT_TITLE = 200;
 
 const PLAIN: Record<FieldType, string> = {
   text: "text",
@@ -178,6 +188,25 @@ async function selectLike(
   return rows[0]!.id;
 }
 
+async function readComment(
+  { actor }: StepRun,
+  id: string,
+  field: string,
+): Promise<Found> {
+  const comment = await getComment(actor, id);
+  if (!comment || comment.body === null) {
+    throw new Refused("comment_unavailable");
+  }
+  if (field === "text") return plain("text", comment.body);
+  const { author } = comment;
+  return author.type === "import"
+    ? { ...plain("person", null), text: async () => author.name }
+    : {
+        ...plain("person", author.account?.id ?? null),
+        text: async () => actorLabel(author),
+      };
+}
+
 const TRIGGER: Omit<StepHandler, "check"> = {
   knows: (placeId) => ({ task: { placeId }, project: { placeId } }),
   async run({ client, occasion, place, accountZone }) {
@@ -215,6 +244,58 @@ const trigger = (type: AutomationTrigger["type"]): StepHandler => ({
   },
 });
 
+/** A trigger that brings one more object, null when there is none any more. */
+const withObject = (
+  type: "section" | "comment",
+  select: (run: StepRun, settings: Settings) => Promise<string | null>,
+): Omit<StepHandler, "check"> => ({
+  knows: (placeId, settings) => ({
+    ...TRIGGER.knows!(placeId, settings),
+    [type]: { placeId },
+  }),
+  async run(run, settings) {
+    const { data } = await TRIGGER.run(run, settings);
+    const id = await select(run, settings);
+    return { data: { ...data, [type]: id === null ? null : { type, id } } };
+  },
+});
+
+const SECTION_ENTERED: StepHandler = {
+  ...withObject("section", async ({ client, occasion, place }, settings) => {
+    const { sectionId } = settings;
+    if (typeof sectionId === "string") return sectionId;
+    const { rows } = await client.query<{ id: string | null }>(
+      "SELECT section_id AS id FROM task_project WHERE task_id = $1 AND project_id = $2",
+      [occasion.objectId, place.placeId],
+    );
+    return rows[0]?.id ?? null;
+  }),
+  async check({ client, place }, settings) {
+    const { sectionId } = settings;
+    if (typeof sectionId !== "string") return { ok: {} };
+    const { rowCount } = await client.query(
+      "SELECT 1 FROM project_section WHERE id = $1 AND project_id = $2",
+      [sectionId, place.placeId],
+    );
+    return rowCount === 1
+      ? { ok: { sectionId: sectionId.toLowerCase() } }
+      : { message: "Not a section of this project." };
+  },
+};
+
+const COMMENTED = withObject("comment", async ({ client, runId }) => {
+  // A test is about a task alone and takes the last comment that is there.
+  const { rows } = await client.query<{ id: string }>(
+    `SELECT c.id FROM automation_run w
+       JOIN task_comment c ON c.task_id = w.object_id AND c.deleted_at IS NULL
+        AND (w.occasion = 'event:' || c.id OR starts_with(w.occasion, 'test:'))
+      WHERE w.id = $1 ORDER BY c.created_at DESC, c.id DESC LIMIT 1`,
+    [runId],
+  );
+  if (!rows[0]) throw new Refused("comment_unavailable");
+  return rows[0].id;
+});
+
 const REFUSALS: Partial<Record<ChangeTaskResult["status"], FailureReason>> = {
   not_found: "not_editable",
   forbidden: "not_editable",
@@ -229,6 +310,13 @@ const refusal = (status: ChangeTaskResult["status"]): Error => {
 
 const CUSTOM_TYPE = "SELECT type FROM field_definition WHERE id = $1";
 
+/** A day, or a time in the zone that the data comes with. */
+function asTaskDate(value: unknown, timeZone: string): TaskDate | null {
+  if (value === null) return null;
+  if (typeof value !== "string") throw new Refused("value_unavailable");
+  return isCalendarDate(value) ? { date: value } : { at: value, timeZone };
+}
+
 /** What the field is set to, in the form that it takes. */
 async function newValue(
   run: StepRun,
@@ -237,6 +325,11 @@ async function newValue(
   raw: unknown,
 ): Promise<unknown> {
   const given = await run.value(raw);
+  if (isDateField(field)) {
+    return "literal" in given
+      ? asTaskDate(given.literal, run.accountZone)
+      : asTaskDate(given.value, given.zone ?? run.accountZone);
+  }
   let value: unknown;
   if ("literal" in given) value = given.literal;
   else if (field === "labels") value = [given.value ?? []].flat();
@@ -258,15 +351,23 @@ async function newValue(
   return value;
 }
 
+const isDay = (value: unknown) =>
+  value === null || (typeof value === "string" && isCalendarDate(value));
+
 const SET_FIELD: StepHandler = {
   async check({ client, place }, settings, known) {
+    const value = readValue(settings.value);
+    const isDate = isDateField(settings.field);
+    if (isDate && value && "literal" in value && !isDay(value.literal)) {
+      return { message: "Only a day as YYYY-MM-DD, or null for none." };
+    }
     const { placeId } = known(settings.task);
     // Nobody can tell yet where the task will be.
     if (placeId === undefined) return { ok: settings };
     if (!(await clientHasProjectPermission(client, placeId, "project.edit"))) {
       return { message: "Only a task that you may edit." };
     }
-    const value = readValue(settings.value);
+    if (isDate) return { ok: settings };
     // Of data only the field can be checked, with the empty value that it always takes or refuses by itself.
     const field = settings.field as string;
     if (!value || !("literal" in value)) {
@@ -431,11 +532,42 @@ export const TASK_HANDLERS: AreaHandlers = {
         return plain("text", rows[0].name);
       },
     },
+    section: {
+      name: (client, ids) =>
+        selectNamed(
+          client,
+          "SELECT id, name AS title FROM project_section WHERE id = ANY ($1::uuid[])",
+          ids,
+        ),
+      async read({ client }, id) {
+        const { rows } = await client.query<{ name: string }>(
+          "SELECT name FROM project_section WHERE id = $1",
+          [id],
+        );
+        if (!rows[0]) throw new Refused("object_unavailable");
+        return plain("text", rows[0].name);
+      },
+    },
+    comment: {
+      // Only how it begins.
+      name: (client, ids) =>
+        selectNamed(
+          client,
+          `SELECT id, left(body, ${MAX_COMMENT_TITLE}) AS title FROM task_comment
+            WHERE id = ANY ($1::uuid[]) AND deleted_at IS NULL`,
+          ids,
+        ),
+      read: readComment,
+    },
   },
   steps: {
     "task.created": trigger("task.created"),
+    "task.added": TRIGGER,
+    "task.section_entered": SECTION_ENTERED,
     "task.status_changed": trigger("task.status_changed"),
     "task.field_changed": trigger("task.field_changed"),
+    "task.changed": TRIGGER,
+    "task.commented": COMMENTED,
     "task.planned_reached": trigger("task.planned_reached"),
     "task.deadline_reached": trigger("task.deadline_reached"),
     "task.set_field": SET_FIELD,

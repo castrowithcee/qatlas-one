@@ -12,6 +12,7 @@ import {
   type BaseAutomationTrigger,
 } from "./base-rules";
 import {
+  isDateField,
   TRIGGER_TYPES,
   type AutomationAction,
   type AutomationTrigger,
@@ -169,7 +170,10 @@ function actionOf(
     case `${object}.set_field`: {
       const { [object]: target, ...rest } = settings;
       const value = readValue(rest.value);
-      return target === about && value && "literal" in value
+      return target === about &&
+        value &&
+        "literal" in value &&
+        !(object === "task" && isDateField(rest.field))
         ? ({ type: "set_field", ...rest } as AnyRule["action"])
         : null;
     }

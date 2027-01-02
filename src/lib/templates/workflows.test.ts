@@ -246,6 +246,21 @@ describe("a workflow of several steps in a template", () => {
     }
   });
 
+  it("names the section of today or goes, and stays without one", () => {
+    const entered = (settings: Workflow["steps"][0]["settings"]): Workflow => {
+      const workflow = workflowOfRule(rule(nobody));
+      workflow.steps[0] = {
+        ...{ id: "trigger", type: "task.section_entered", settings },
+      };
+      return workflow;
+    };
+    expect(carry(entered({ sectionId: LABEL }))).toEqual(
+      entered({ sectionId: NEW_LABEL }),
+    );
+    expect(carry(entered({ sectionId: PROJECT }))).toBeNull();
+    expect(carry(entered({}))).toEqual(entered({}));
+  });
+
   it("is judged apart from its draft, and each loss is told", () => {
     const good = several(old);
     const bad = workflowOfRule(rule({ type: "notify", accountId: PERSON }));

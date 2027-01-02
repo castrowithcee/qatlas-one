@@ -238,6 +238,9 @@ export const automationSchema = z.object({
     description:
       "True for a workflow of the project that is more than a rule or has changes that are not published. Here it can only be switched off and on and deleted.",
   }),
+  published: z.boolean().meta({
+    description: "Whether anything runs, also when it is no trigger of a rule.",
+  }),
   trigger: automationTrigger.nullable().meta({ description: RUNNING_PART }),
   action: shownAction.nullable().meta({ description: RUNNING_PART }),
   active: z.boolean(),

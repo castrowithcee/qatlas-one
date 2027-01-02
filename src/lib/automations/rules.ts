@@ -37,10 +37,7 @@ export const TRIGGER_FIELDS = [
 ] as const;
 type TriggerField = (typeof TRIGGER_FIELDS)[number];
 
-/**
- * The fields a rule can set, besides customFields.<field id>. No dates: reaching the one that a rule
- * set would set off the next rule.
- */
+/** The fields a rule can set, besides customFields.<field id>. A workflow can also set DATE_FIELDS. */
 export const SETTABLE_FIELDS = [
   "status",
   "type",
@@ -50,6 +47,9 @@ export const SETTABLE_FIELDS = [
   "assignee",
 ] as const;
 type SettableField = (typeof SETTABLE_FIELDS)[number];
+
+/** Reaching one that a workflow set sets off no other one, see app.task_automated_date. */
+export const DATE_FIELDS = ["planned", "deadline"] as const;
 
 /**
  * Without a value every change counts, with null only one that empties the field. For labels and
@@ -157,6 +157,10 @@ export const isTriggerField = (field: string): field is TriggerField =>
   (TRIGGER_FIELDS as readonly string[]).includes(field);
 export const isSettableField = (field: string): field is SettableField =>
   (SETTABLE_FIELDS as readonly string[]).includes(field);
+export const isDateField = (
+  field: unknown,
+): field is (typeof DATE_FIELDS)[number] =>
+  (DATE_FIELDS as readonly unknown[]).includes(field);
 
 /** The value in its normal form when it has the form of one of the field, undefined otherwise. */
 export function readFieldValue(field: SettableField, raw: unknown): unknown {

@@ -366,13 +366,16 @@ export async function gatherPlace(
     omitted.push({ kind: "view", name: view.name });
     return [];
   });
+  const sections = new Set(project?.sections.map((section) => section.id));
   const workflows = stored.flatMap(
     (workflow) =>
       carryBoth(
         workflow,
         (one) =>
           carriedWorkflow(one, {
-            idOf: (it) => ids.get(it) ?? (foreign.has(it) ? it : undefined),
+            idOf: (it) =>
+              ids.get(it) ??
+              (foreign.has(it) || sections.has(it) ? it : undefined),
             kindOf: (field) => kindOfType(types.get(field)),
           }),
         omitted,

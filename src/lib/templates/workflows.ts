@@ -44,7 +44,7 @@ export const carriedWorkflow = (
     kindOf,
     isTaken = () => true,
   }: {
-    /** The table, field or option for that one, undefined without one. */
+    /** The table, section, field or option for that one, undefined without one. */
     idOf: (id: string) => string | undefined;
     /** Null when the field is not known. */
     kindOf: (fieldId: string) => ValueKind | null;
@@ -54,7 +54,11 @@ export const carriedWorkflow = (
 ): Workflow | null =>
   withReferences(workflow, {
     object: (of, id) =>
-      of === "webhook" ? undefined : of === "table" ? idOf(id) : id,
+      of === "webhook"
+        ? undefined
+        : of === "table" || of === "section"
+          ? idOf(id)
+          : id,
     field: idOf,
     person: () => undefined,
     value(value, { fieldId, type }) {

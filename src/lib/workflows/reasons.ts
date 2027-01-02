@@ -15,6 +15,7 @@ export const WORKFLOW_REASONS = [
     ...NOTHING_TO_DO,
     ...([
       "object_unavailable",
+      "comment_unavailable",
       "no_date",
       "too_many_steps",
       "too_many_passes",

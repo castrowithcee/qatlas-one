@@ -5,6 +5,7 @@ import type { Actor } from "@/lib/auth/actor";
 import { readAuthSecret } from "@/lib/auth/config";
 import { withActingAccount } from "@/lib/db";
 import { lockVersion, type VersionConflict } from "@/lib/db/version";
+import { confirmDates } from "./automated-dates";
 import { lockDependencies } from "./dependencies";
 import { selectEnd, type End } from "./end";
 import { lockHierarchy } from "./hierarchy";
@@ -356,6 +357,11 @@ async function applyRule(
     version === undefined || changes.length === 0
       ? versions
       : await writeDates(client, task.workspaceId, changes);
+  if (version !== undefined) {
+    const now = tasks.find(({ id }) => id === task.id)!;
+    const own = changes.find(({ id }) => id === task.id);
+    await confirmDates(client, task.id, dates, now, own?.after ?? now);
+  }
   return {
     status: "ok",
     schedule: {
