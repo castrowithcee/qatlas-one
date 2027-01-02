@@ -23,7 +23,7 @@ function entryOf(item: SetUpByToken): SetUpEntry {
     item.kind === "webhook"
       ? `Webhook an ${item.url}`
       : item.action === null
-        ? `Workflow: ${label(labels.TRIGGER_LABELS, item.trigger!)}`
+        ? `Workflow: ${label(place.kind === "base" ? baseRules.ALL_TRIGGER_LABELS : projectRules.TRIGGER_LABELS, item.trigger!)}`
         : `Regel: ${label(labels.TRIGGER_LABELS, item.trigger!)}, dann ${label(labels.ACTION_LABELS, item.action)}`;
   const href =
     item.kind === "automation" && place.kind === "base"

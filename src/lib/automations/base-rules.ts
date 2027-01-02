@@ -19,13 +19,21 @@ export const BASE_TRIGGER_TYPES = [
   "entry.button_pressed",
 ] as const;
 
+/** Triggers of workflows that are none of a rule, which the endpoints and windows for rules only show. */
+export type WorkflowBaseTrigger =
+  | BaseAutomationTrigger
+  /** Whatever field it is, once for each entry and transaction. */
+  | { type: "entry.changed"; tableId: string }
+  /** In an app, also without an account, or on a page. */
+  | { type: "entry.form_submitted"; tableId: string };
+
 /** The others than eq are for numbers and days alone. */
 export const TRIGGER_COMPARISONS = ["eq", "lt", "lte", "gt", "gte"] as const;
 export type TriggerComparison = (typeof TRIGGER_COMPARISONS)[number];
 
 /**
  * Without a value every change counts. With one only a change after which the field compares to it like
- * that and did not before, null with eq being one that empties the field. For several options or values
+ * that and did not before, null with eq being one that empties the field. For several options, values or links
  * eq takes a single one of them, which has to be new. comparison is eq unless it is named.
  *
  * A formula sets a rule off when its result is kept in the entry and a change of the entry makes it another.

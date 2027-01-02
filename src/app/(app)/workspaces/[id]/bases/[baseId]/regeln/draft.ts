@@ -231,9 +231,10 @@ function triggerOf(
   let value: unknown = null;
   if (comparison !== EMPTIED) {
     value =
-      field.type === "multi_select"
+      // A link comes from the stored rule alone and stays as it is.
+      field.type === "multi_select" || field.type === null
         ? text || null
-        : readFieldValue(field.type!, [text]);
+        : readFieldValue(field.type, [text]);
     if (value === null) {
       return fault("trigger", "Gib den Wert der Bedingung ein.");
     }

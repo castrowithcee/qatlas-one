@@ -269,7 +269,7 @@ const WORDS: Record<string, [string, Format]> = {
   paused: ["Pausiert", yesNo],
   trigger: [
     "Auslöser",
-    from({ ...rules.TRIGGER_LABELS, ...baseRules.TRIGGER_LABELS }),
+    from({ ...rules.TRIGGER_LABELS, ...baseRules.ALL_TRIGGER_LABELS }),
   ],
   action: [
     "Aktion",
