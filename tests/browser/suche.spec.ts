@@ -36,7 +36,9 @@ test("finds and opens a task with Strg+K alone", async ({ page, member }) => {
   await page.keyboard.press("Control+k");
   await expect(input).toBeFocused();
   await page.keyboard.type("Fundus");
-  const options = dialog.getByRole("option");
+  const options = dialog
+    .getByRole("option")
+    .filter({ has: page.locator("[data-hit]") });
   await expect(options).toHaveCount(2);
   await page.keyboard.press("ArrowDown");
   await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
@@ -46,6 +48,45 @@ test("finds and opens a task with Strg+K alone", async ({ page, member }) => {
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/aufgaben\//);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+});
+
+test("searches only in the open project, and everywhere from there", async ({
+  page,
+  member,
+}) => {
+  const second = member.addProject("Lager");
+  member.addTask("Fundus hier");
+  member.addTask("Fundus dort", { to: [second.id] });
+  await member.signIn();
+  await page.goto(second.path);
+  const here = page.getByRole("link", { name: "In Lager suchen" });
+  await hydrated(here);
+  await here.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Suchen", exact: true });
+  const options = dialog.getByRole("option").locator("[data-hit]");
+  await expect(
+    dialog.getByRole("combobox", { name: "In Lager suchen" }),
+  ).toBeFocused();
+  await page.keyboard.type("Fundus");
+  await expect(options).toHaveText([/ Fundus dort$/]);
+
+  // The same text everywhere, and back into the project, without the mouse.
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Backspace");
+  await expect(options).toHaveCount(2);
+  await expect(
+    dialog.getByRole("combobox", { name: "Alles durchsuchen" }),
+  ).toHaveValue("Fundus");
+  await page.keyboard.press("ArrowUp");
+  await expect(
+    dialog.getByRole("option", { name: "Nur in Lager suchen" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(options).toHaveText([/ Fundus dort$/]);
+
+  await page.keyboard.press("Control+Enter");
+  await expect(page).toHaveURL(new RegExp(`\\?q=Fundus&ort=${second.id}$`));
+  await expect(hits(page)).toHaveText([/ Fundus dort$/]);
 });
 
 test("finds a person with Strg+K alone and opens the conversation", async ({
@@ -260,6 +301,30 @@ test.describe("on a phone", () => {
       document.documentElement.style.fontSize = "";
     });
   }
+
+  test("keeps the head of a place on one line beside its search", async ({
+    page,
+    member,
+  }) => {
+    const { path } = member.addProject("Vertrieb und Kundenbetreuung Nordwest");
+    await member.signIn();
+    await page.goto(path);
+    const here = page.getByRole("link", { name: /^In Vertrieb .* suchen$/ });
+    await hydrated(here);
+    const head = (await page
+      .getByRole("banner")
+      .or(page.locator("header"))
+      .filter({ has: here })
+      .boundingBox())!;
+    expect(head.height).toBeLessThan(50);
+    await expectToFit(page);
+    await here.tap();
+    const dialog = page.getByRole("dialog", { name: "Suchen", exact: true });
+    await expect(
+      dialog.getByRole("button", { name: /^In: Vertrieb/ }),
+    ).toBeVisible();
+    await expectToFit(page);
+  });
 
   test("finds a person and leads to a common place", async ({
     page,

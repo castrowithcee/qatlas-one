@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SEARCH_PATH } from "@/lib/auth/routes";
+import { onSearchAsked, type SearchScope } from "./scope";
 import { useLazyComponent } from "../use-lazy-component";
 
 const loadQuickSearch = () =>
@@ -25,10 +26,13 @@ if (typeof window !== "undefined") {
 
 /** The dialog of the quick search, opened from the sidebar or with its key. Not where `isOff`. */
 export function useQuickSearch(pathname: string, isOff = false) {
-  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{
+    at: string;
+    scope?: SearchScope;
+  } | null>(null);
   // Another page, such as after going back, closes it.
-  if (openedAt !== null && openedAt !== pathname) setOpenedAt(null);
-  const isOpen = !isOff && openedAt === pathname;
+  if (opened && opened.at !== pathname) setOpened(null);
+  const isOpen = !isOff && opened?.at === pathname;
   const { Component, hasFailed } = useLazyComponent(isOpen, loadQuickSearch);
   useEffect(() => {
     // Without the code of the dialog the page does the same.
@@ -39,15 +43,21 @@ export function useQuickSearch(pathname: string, isOff = false) {
     const wasAsked = isAskedEarly;
     isAskedEarly = false;
     if (isOff) return;
-    const open = () => setOpenedAt(pathname);
+    const open = (scope?: SearchScope) => setOpened({ at: pathname, scope });
+    const stop = onSearchAsked(open);
     const onKey = (event: KeyboardEvent) => void (takesKey(event) && open());
     window.addEventListener("keydown", onKey);
     if (wasAsked) open();
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      stop();
+      window.removeEventListener("keydown", onKey);
+    };
   }, [pathname, isOff]);
   return {
-    open: () => setOpenedAt(pathname),
-    close: () => setOpenedAt(null),
+    open: () => setOpened({ at: pathname }),
+    close: () => setOpened(null),
+    scope: opened?.scope,
+    setScope: (scope?: SearchScope) => setOpened({ at: pathname, scope }),
     Dialog: isOpen ? Component : undefined,
   };
 }

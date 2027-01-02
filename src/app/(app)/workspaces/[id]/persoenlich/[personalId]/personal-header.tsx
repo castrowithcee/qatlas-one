@@ -12,6 +12,7 @@ import { Menu } from "@/app/_ui/menu";
 import { createNewPage } from "@/app/_ui/new-page";
 import { PageHeader } from "@/app/_ui/page-header";
 import { PlaceActionSlot } from "@/app/_ui/place-action";
+import { SearchHere } from "@/app/_ui/search/search-here";
 import { UploadList } from "@/app/_ui/uploads/upload-list";
 import {
   placeFilesUrl,
@@ -104,88 +105,94 @@ export function PersonalHeader({
             </span>
           )
         }
+        isShort
         action={
-          isFiles ? (
-            <PlaceActionSlot />
-          ) : isBoards ? (
-            below === undefined &&
-            personal.canEdit && (
-              <div className="flex items-start gap-2">
-                <TemplateBoardButton
-                  workspaceId={workspaceId}
-                  place={place}
-                  compact
-                />
-                <NewBoardButton
-                  workspaceId={workspaceId}
-                  place={place}
-                  compact
-                />
-              </div>
-            )
-          ) : (
-            isOverview && (
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Link
-                  href={placeSettingsPath(workspaceId, place, "/personen")}
-                  data-tip={personal.canManage ? "Einladen" : "Wer Zugriff hat"}
-                  className={buttonClass("quiet", "compact")}
-                >
-                  <Icon name="users" />
-                  <span className="max-md:sr-only">
-                    {personal.canManage ? "Einladen" : "Wer Zugriff hat"}
-                  </span>
-                </Link>
-                {/* A phone has it below the overview. */}
-                {personal.own && (
+          <div className="flex items-center gap-1">
+            <SearchHere place={{ id: personal.id, name: personal.name }} />
+            {isFiles ? (
+              <PlaceActionSlot />
+            ) : isBoards ? (
+              below === undefined &&
+              personal.canEdit && (
+                <div className="flex items-start gap-2">
+                  <TemplateBoardButton
+                    workspaceId={workspaceId}
+                    place={place}
+                    compact
+                  />
+                  <NewBoardButton
+                    workspaceId={workspaceId}
+                    place={place}
+                    compact
+                  />
+                </div>
+              )
+            ) : (
+              isOverview && (
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <Link
-                    href={`${home}/export`}
-                    className={`${buttonClass("quiet")} max-md:hidden`}
+                    href={placeSettingsPath(workspaceId, place, "/personen")}
+                    data-tip={
+                      personal.canManage ? "Einladen" : "Wer Zugriff hat"
+                    }
+                    className={buttonClass("quiet", "compact")}
                   >
-                    <Icon name="download" />
-                    Exportieren
+                    <Icon name="users" />
+                    <span className="max-md:sr-only">
+                      {personal.canManage ? "Einladen" : "Wer Zugriff hat"}
+                    </span>
                   </Link>
-                )}
-                {personal.canEdit && (
-                  <Menu
-                    label="Anlegen"
-                    look="primary"
-                    items={[
-                      { id: "page", label: "Seite", icon: "page" },
-                      { id: "board", label: "Board", icon: "layers" },
-                      { id: "file", label: "Datei", icon: "upload" },
-                      ...(canAddPlaces
-                        ? [
-                            {
-                              id: "project",
-                              label: "Projekt",
-                              icon: "projects" as const,
-                            },
-                            {
-                              id: "base",
-                              label: "Base",
-                              icon: "database" as const,
-                            },
-                          ]
-                        : []),
-                    ]}
-                    onSelect={(id) => {
-                      if (id === "page") {
-                        void addPage();
-                      } else if (id === "board") {
-                        void board.create();
-                      } else if (id === "project" || id === "base") {
-                        setAdded(id);
-                      } else input.current!.click();
-                    }}
-                  >
-                    <Icon name="plus" />
-                    <span className="max-md:sr-only">Anlegen</span>
-                  </Menu>
-                )}
-              </div>
-            )
-          )
+                  {/* A phone has it below the overview. */}
+                  {personal.own && (
+                    <Link
+                      href={`${home}/export`}
+                      className={`${buttonClass("quiet")} max-md:hidden`}
+                    >
+                      <Icon name="download" />
+                      Exportieren
+                    </Link>
+                  )}
+                  {personal.canEdit && (
+                    <Menu
+                      label="Anlegen"
+                      look="primary"
+                      items={[
+                        { id: "page", label: "Seite", icon: "page" },
+                        { id: "board", label: "Board", icon: "layers" },
+                        { id: "file", label: "Datei", icon: "upload" },
+                        ...(canAddPlaces
+                          ? [
+                              {
+                                id: "project",
+                                label: "Projekt",
+                                icon: "projects" as const,
+                              },
+                              {
+                                id: "base",
+                                label: "Base",
+                                icon: "database" as const,
+                              },
+                            ]
+                          : []),
+                      ]}
+                      onSelect={(id) => {
+                        if (id === "page") {
+                          void addPage();
+                        } else if (id === "board") {
+                          void board.create();
+                        } else if (id === "project" || id === "base") {
+                          setAdded(id);
+                        } else input.current!.click();
+                      }}
+                    >
+                      <Icon name="plus" />
+                      <span className="max-md:sr-only">Anlegen</span>
+                    </Menu>
+                  )}
+                </div>
+              )
+            )}
+          </div>
         }
       />
       {board.error && <Notice tone="error">{board.error}</Notice>}
