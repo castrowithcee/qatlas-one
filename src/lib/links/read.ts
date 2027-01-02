@@ -59,6 +59,75 @@ export const linkEntriesSql = (kind: string, id: string) =>
    SELECT 'incoming', origin, source_kind, source_id FROM link_end
     WHERE target_kind = ${kind} AND target_id = ${id}`;
 
+/** Where the view link_end finds links, and which columns name their ends. */
+const LINK_TABLES: {
+  table: string;
+  origin: LinkOrigin;
+  source: Partial<Record<LinkKind, string>>;
+  targets: LinkKind[];
+}[] = [
+  {
+    table: "object_link",
+    origin: "manual",
+    source: {
+      page: "source_page_id",
+      task: "source_task_id",
+      board: "source_board_id",
+    },
+    targets: ["page", "task", "board"],
+  },
+  {
+    table: "page_reference",
+    origin: "text",
+    source: { page: "page_id" },
+    targets: ["page", "task", "project", "board"],
+  },
+  {
+    table: "task_reference",
+    origin: "description",
+    source: { task: "task_id" },
+    targets: ["page", "task", "project", "board"],
+  },
+  {
+    table: "board_reference",
+    origin: "text",
+    source: { board: "board_id" },
+    targets: ["page", "task", "project", "teamspace", "board"],
+  },
+  {
+    table: "base_entry_reference",
+    origin: "description",
+    source: { base_entry: "entry_id" },
+    targets: ["page", "task", "project", "board"],
+  },
+];
+
+/**
+ * The rows of linkEntriesSql for an object of a known kind with the id $1. The view has a branch for each pair of
+ * kinds, and for every one of them PostgreSQL plans the policies of the table and of both its ends. This reads each
+ * table once.
+ */
+export function linksOfKindSql(kind: LinkKind): string {
+  const end = (columns: [string, string][]) =>
+    `CASE ${columns.map(([of, column]) => `WHEN l.${column} IS NOT NULL THEN '${of}'`).join(" ")} END AS kind,
+     COALESCE(${columns.map(([, column]) => `l.${column}`).join(", ")}) AS id`;
+  return LINK_TABLES.flatMap(({ table, origin, source, targets }) => {
+    const parts: string[] = [];
+    const own = source[kind];
+    if (own) {
+      parts.push(`SELECT DISTINCT 'outgoing' AS direction, '${origin}' AS origin,
+        ${end(targets.map((of) => [of, `target_${of}_id`]))}
+       FROM ${table} l WHERE l.${own} = $1`);
+    }
+    if (targets.includes(kind)) {
+      parts.push(`SELECT DISTINCT 'incoming' AS direction, '${origin}' AS origin,
+        ${end(Object.entries(source))}
+       FROM ${table} l WHERE l.target_${kind}_id = $1`);
+    }
+    return parts;
+  }).join("\n UNION ");
+}
+
 /** The other end lies in a personal area, its projects or a base, which are no part of an export of the workspace. */
 const PRIVATE_END = `CASE e.kind
   WHEN 'page' THEN EXISTS (SELECT 1 FROM page x WHERE x.id = e.id AND x.place_id IN (${PRIVATE_PLACES}))
@@ -93,42 +162,88 @@ export const exportedHiddenLinksSql = (
      SELECT count(*) FROM (${linkEntriesSql(kind, id)}) e
       WHERE e.direction = 'outgoing' AND ${PRIVATE_END}))::integer`;
 
+/** What an end of each kind is called, as far as the actor sees it. */
+const TITLES: Record<LinkKind, { join: string; id: string; title: string }> = {
+  page: {
+    join: "page p ON e.kind = 'page' AND p.id = e.id AND p.deleted_at IS NULL",
+    id: "p.id",
+    title: "p.title",
+  },
+  task: {
+    join: "task t ON e.kind = 'task' AND t.id = e.id AND t.deleted_at IS NULL",
+    id: "t.id",
+    title: "t.title",
+  },
+  project: {
+    join: "project pr ON e.kind = 'project' AND pr.id = e.id",
+    id: "pr.id",
+    title: "pr.name",
+  },
+  board: {
+    join: "board b ON e.kind = 'board' AND b.id = e.id AND b.deleted_at IS NULL",
+    id: "b.id",
+    title: "b.name",
+  },
+  teamspace: {
+    join: "teamspace ts ON e.kind = 'teamspace' AND ts.id = e.id",
+    id: "ts.id",
+    title: "ts.name",
+  },
+  base_entry: {
+    join: "base_entry be ON e.kind = 'base_entry' AND be.id = e.id",
+    id: "be.id",
+    title: `(SELECT app.base_entry_name(f.id, f.type, be.doc, f.conversion_id, be.converted) #>> '{}' FROM base_field f
+              WHERE f.table_id = be.table_id ORDER BY f.position, f.id LIMIT 1)`,
+  },
+};
+
+/** The first of these ends with their titles, in the order of a LinkCursor. Joins only the kinds that occur. */
+async function selectTitles(
+  client: PoolClient,
+  ends: LinkCursor[],
+  limit: number,
+): Promise<Link[]> {
+  if (ends.length === 0) return [];
+  const kinds = [...new Set(ends.map(({ kind }) => kind))];
+  const found = kinds.map((kind) => TITLES[kind]);
+  const { rows } = await client.query<Link>(
+    `SELECT e.direction, e.origin, e.kind, e.id,
+            COALESCE(${found.map(({ title }) => title).join(", ")}, '') AS title,
+            ${kinds.includes("task") ? `CASE WHEN t.id IS NOT NULL THEN ${shortIdSql("t.id")} END` : "NULL"} AS "shortId"
+       FROM unnest($1::text[], $2::text[], $3::text[], $4::uuid[]) AS e (direction, origin, kind, id)
+       ${found.map(({ join }) => `LEFT JOIN ${join}`).join("\n       ")}
+      WHERE COALESCE(${found.map((of) => of.id).join(", ")}) IS NOT NULL
+      ORDER BY e.direction, e.origin, e.kind, e.id
+      LIMIT $5`,
+    [
+      ends.map(({ direction }) => direction),
+      ends.map(({ origin }) => origin),
+      ends.map(({ kind }) => kind),
+      ends.map(({ id }) => id),
+      limit,
+    ],
+  );
+  return rows;
+}
+
 export async function selectLinks(
   client: PoolClient,
   kind: LinkKind,
   id: string,
   { limit, after }: { limit: number; after: LinkCursor | null },
 ): Promise<LinkList> {
-  const { rows } = await client.query<Link>(
-    `WITH entries (direction, origin, kind, id) AS (
-       ${linkEntriesSql("$1", "$2")}
-     )
-     SELECT e.direction, e.origin, e.kind, e.id,
-            COALESCE(p.title, t.title, pr.name, b.name, ts.name, (
-              SELECT app.base_entry_name(f.id, f.type, be.doc, f.conversion_id, be.converted) #>> '{}' FROM base_field f
-               WHERE f.table_id = be.table_id ORDER BY f.position, f.id LIMIT 1), '') AS title,
-            CASE WHEN t.id IS NOT NULL THEN ${shortIdSql("t.id")} END AS "shortId"
-       FROM entries e
-       LEFT JOIN page p ON e.kind = 'page' AND p.id = e.id AND p.deleted_at IS NULL
-       LEFT JOIN task t ON e.kind = 'task' AND t.id = e.id AND t.deleted_at IS NULL
-       LEFT JOIN project pr ON e.kind = 'project' AND pr.id = e.id
-       LEFT JOIN board b ON e.kind = 'board' AND b.id = e.id AND b.deleted_at IS NULL
-       LEFT JOIN teamspace ts ON e.kind = 'teamspace' AND ts.id = e.id
-       LEFT JOIN base_entry be ON e.kind = 'base_entry' AND be.id = e.id
-      WHERE COALESCE(p.id, t.id, pr.id, b.id, ts.id, be.id) IS NOT NULL
-        AND ($3::text IS NULL OR (e.direction, e.origin, e.kind, e.id) > ($3, $4, $5, $6::uuid))
-      ORDER BY e.direction, e.origin, e.kind, e.id
-      LIMIT $7`,
+  const ends = await client.query<LinkCursor>(
+    `SELECT * FROM (${linksOfKindSql(kind)}) e
+      WHERE $2::text IS NULL OR (e.direction, e.origin, e.kind, e.id) > ($2, $3, $4, $5::uuid)`,
     [
-      kind,
       id,
       after?.direction ?? null,
       after?.origin ?? null,
       after?.kind ?? null,
       after?.id ?? null,
-      limit + 1,
     ],
   );
+  const rows = await selectTitles(client, ends.rows, limit + 1);
   const hidden = await client.query<{ count: number }>(
     "SELECT app.count_hidden_links($1, $2) AS count",
     [kind, id],
