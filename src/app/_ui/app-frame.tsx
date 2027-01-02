@@ -394,38 +394,39 @@ export function AppFrame({
                 accountId={account.id}
                 workspaceId={selected?.id}
                 workspaces={workspaces}
-              />
-              {isInstance && !frame && (
-                <InstanceStrip address={instanceAddress} />
-              )}
-              {areas && (
-                <WorkspaceStrip
-                  frame={areas}
-                  back={back}
-                  isFolded={collapsed}
-                />
-              )}
-              {frame && !areas && (
-                <SettingsTabs frame={frame} pathname={pathname} back={back} />
-              )}
-              {(frame || isInstance) && (
-                <LoadingSpot
-                  level="part"
-                  path={
-                    areas
-                      ? `/workspaces/${areas.workspaceId}`
-                      : frame
-                        ? ACCOUNT_PATH
-                        : ADMIN_PATH
-                  }
-                  isBelow
-                />
-              )}
-              <ChatWindowPlace
-                value={isInstance ? null : (selected?.id ?? null)}
               >
-                {children}
-              </ChatWindowPlace>
+                {isInstance && !frame && (
+                  <InstanceStrip address={instanceAddress} />
+                )}
+                {areas && (
+                  <WorkspaceStrip
+                    frame={areas}
+                    back={back}
+                    isFolded={collapsed}
+                  />
+                )}
+                {frame && !areas && (
+                  <SettingsTabs frame={frame} pathname={pathname} back={back} />
+                )}
+                {(frame || isInstance) && (
+                  <LoadingSpot
+                    level="part"
+                    path={
+                      areas
+                        ? `/workspaces/${areas.workspaceId}`
+                        : frame
+                          ? ACCOUNT_PATH
+                          : ADMIN_PATH
+                    }
+                    isBelow
+                  />
+                )}
+                <ChatWindowPlace
+                  value={isInstance ? null : (selected?.id ?? null)}
+                >
+                  {children}
+                </ChatWindowPlace>
+              </PageLoading>
             </div>
           </div>
           {quickSearch.Dialog && (
