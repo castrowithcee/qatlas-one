@@ -8,6 +8,7 @@ import {
   type EntryField,
 } from "@/lib/bases/entry";
 import { checkConditions } from "@/lib/bases/entry-filter";
+import { seesTargets } from "@/lib/bases/link-targets";
 import { hasOptions, holdsNoValue, isComputed } from "@/lib/fields/value";
 import {
   BASE_PLACEHOLDERS,
@@ -118,7 +119,7 @@ async function readTrigger(
   if (
     field.type === "link" &&
     value !== null &&
-    !(await seesTarget(client, field.id, value as string))
+    !(await seesTargets(client, field.id, [value as string]))
   ) {
     return { message: "Only what the field can link to and you can see." };
   }
@@ -130,24 +131,6 @@ async function readTrigger(
       value: JSON.stringify(value),
     },
   };
-}
-
-/** Whether the acting account sees something with this id where the link field leads to, from either of its ends. */
-async function seesTarget(
-  client: PoolClient,
-  fieldId: string,
-  id: string,
-): Promise<boolean> {
-  const { rowCount } = await client.query(
-    `SELECT 1 FROM base_link l WHERE $1 IN (l.field_id, l.target_field_id) AND CASE l.target_kind
-       WHEN 'task' THEN EXISTS (SELECT 1 FROM task t WHERE t.id = $2 AND t.deleted_at IS NULL)
-       WHEN 'project' THEN EXISTS (SELECT 1 FROM project p WHERE p.id = $2)
-       WHEN 'page' THEN EXISTS (SELECT 1 FROM page p WHERE p.id = $2)
-       ELSE EXISTS (SELECT 1 FROM base_entry e WHERE e.id = $2
-              AND e.table_id = CASE WHEN l.field_id = $1 THEN l.target_table_id ELSE l.table_id END) END`,
-    [fieldId, id],
-  );
-  return rowCount! > 0;
 }
 
 async function readAction(

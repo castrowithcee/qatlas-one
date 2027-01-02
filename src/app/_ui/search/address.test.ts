@@ -196,6 +196,21 @@ describe("the number of hits in a tab", () => {
   });
 });
 
+it("narrows to a page, whether its place is archived or not", () => {
+  expect(groups.some(({ id }) => id === "page")).toBe(false);
+  const pages = searchGroups(
+    choices,
+    people,
+    [],
+    [{ id: "g", name: "Regeln" }],
+  );
+  const state = readSearch(new URLSearchParams("page=g&page=fremd"), pages);
+  expect(searchQuery(state)).toBe("?page=g");
+  const filter = searchFilter(state, "2026-12-23");
+  expect(filter).toMatchObject({ page: ["g"] });
+  expect(filter.archived).toBeUndefined();
+});
+
 it("narrows messages to channels, which are a filter only where there are some", () => {
   expect(groups.some(({ id }) => id === "channel")).toBe(false);
   const channel = { workspaceId: "w1", isDirect: false, archived: false };

@@ -4,6 +4,7 @@ import {
   BASE_COMPARISONS,
   MAX_CONDITION_VALUES,
   MAX_CONDITIONS,
+  MAX_SORT_FIELDS,
 } from "@/lib/bases/rules";
 import type { PlaceKind } from "@/lib/permissions";
 import { dataInText, readDataPath, readValue } from "./data";
@@ -62,23 +63,47 @@ export type Finding = {
 /** More of them than one workflow lets a person read only cost whoever asks. */
 export const MAX_FINDINGS = 200;
 
+const comparisonShape = {
+  comparison: z.enum(BASE_COMPARISONS),
+  values: z.array(z.unknown()).min(1).max(MAX_CONDITION_VALUES),
+};
+const fitsComparison = ({
+  comparison,
+  values,
+}: z.output<z.ZodObject<typeof comparisonShape>>) =>
+  comparison === "eq" ||
+  comparison === "ne" ||
+  (!values.includes(null) &&
+    (comparison === "contains" || values.length === 1));
 export const conditionsSchema = z
   .array(
     z
-      .strictObject({
-        data: z.string(),
-        comparison: z.enum(BASE_COMPARISONS),
-        values: z.array(z.unknown()).min(1).max(MAX_CONDITION_VALUES),
-      })
-      .refine(
-        ({ comparison, values }) =>
-          comparison === "eq" ||
-          comparison === "ne" ||
-          (!values.includes(null) &&
-            (comparison === "contains" || values.length === 1)),
-      ),
+      .strictObject({ data: z.string(), ...comparisonShape })
+      .refine(fitsComparison),
   )
   .max(MAX_CONDITIONS);
+
+const namesOnce = (all: { field: string }[]) =>
+  new Set(all.map(({ field }) => field.toLowerCase())).size === all.length;
+export const filterSchema = z
+  .array(
+    z
+      .strictObject({ field: z.string(), ...comparisonShape })
+      .refine(fitsComparison),
+  )
+  .max(MAX_CONDITIONS);
+export const sortSchema = z
+  .array(
+    z.strictObject({ field: z.string(), descending: z.boolean().optional() }),
+  )
+  .max(MAX_SORT_FIELDS)
+  .refine(namesOnce);
+/** More fields than anybody fills in by a workflow. */
+const MAX_VALUES = 200;
+export const valuesSchema = z
+  .array(z.strictObject({ field: z.string(), value: z.unknown() }))
+  .max(MAX_VALUES)
+  .refine(namesOnce);
 /** As many ways as somebody can tell apart on a canvas. */
 export const MAX_CASES = 50;
 export const casesSchema = z
@@ -217,11 +242,18 @@ export function checkWorkflow(
   const checkText = (text: string, at: WorkflowStep, setting: string) => {
     for (const data of dataInText(text)) expect(data, at, setting, isValue);
   };
-  const checkValue = (raw: unknown, at: WorkflowStep, setting: string) => {
+  /** objects: whether the data can be something that a field leads to. */
+  const checkValue = (
+    raw: unknown,
+    at: WorkflowStep,
+    setting: string,
+    objects = false,
+  ) => {
     const value = readValue(raw);
     if (!value) add("invalid_setting", at.id, setting);
-    else if ("data" in value) expect(value.data, at, setting, isValue);
-    else if ("text" in value) checkText(value.text, at, setting);
+    else if ("data" in value) {
+      expect(value.data, at, setting, objects ? () => true : isValue);
+    } else if ("text" in value) checkText(value.text, at, setting);
   };
 
   /** Values that something is compared with. */
@@ -231,8 +263,9 @@ export function checkWorkflow(
     at: WorkflowStep,
     setting: string,
   ) => {
+    const isLink = !found || ["option", "value"].includes(found.type);
     for (const raw of values) {
-      checkValue(raw, at, setting);
+      checkValue(raw, at, setting, isLink);
       const value = readValue(raw);
       if (
         found &&
@@ -245,6 +278,14 @@ export function checkWorkflow(
       }
     }
   };
+
+  const isFieldOf = (
+    { names, byId }: Extract<Setting, { byId: string }>,
+    raw: unknown,
+  ) =>
+    typeof raw === "string" &&
+    (names?.includes(raw) ||
+      (raw.startsWith(byId) && isId(raw.slice(byId.length))));
 
   const checkSetting = (setting: Setting, raw: unknown, at: WorkflowStep) => {
     const { name } = setting;
@@ -262,14 +303,26 @@ export function checkWorkflow(
       case "id":
         return isId(raw) ? undefined : invalid();
       case "field":
-        return typeof raw === "string" &&
-          (setting.names?.includes(raw) ||
-            (raw.startsWith(setting.byId) &&
-              isId(raw.slice(setting.byId.length))))
-          ? undefined
-          : invalid();
+        return isFieldOf(setting, raw) ? undefined : invalid();
+      case "filter":
+      case "sort":
+      case "values": {
+        const parsed = {
+          filter: filterSchema,
+          sort: sortSchema,
+          values: valuesSchema,
+        }[setting.kind].safeParse(raw);
+        if (!parsed.success) return invalid();
+        for (const one of parsed.data) {
+          if (!isFieldOf(setting, one.field)) return invalid();
+          // What the field is, shows with the rights of whoever publishes.
+          if ("values" in one) checkWanted(one.values, null, at, name);
+          if ("value" in one) checkValue(one.value, at, name, true);
+        }
+        return;
+      }
       case "value":
-        return checkValue(raw, at, name);
+        return checkValue(raw, at, name, setting.objects);
       case "person": {
         const value = readValue(raw);
         if (value && "data" in value) {
@@ -280,11 +333,11 @@ export function checkWorkflow(
           : invalid();
       }
       case "data": {
-        const { objects, list } = setting;
+        const { objects, list, several } = setting;
         if (typeof raw !== "string") return invalid();
         return expect(raw, at, name, (found) =>
           objects
-            ? found.list === list &&
+            ? (several || found.list === list) &&
               (objects.length > 0
                 ? objects.includes(found.type)
                 : !isPlain(found.type))

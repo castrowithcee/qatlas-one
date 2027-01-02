@@ -18,7 +18,7 @@ async function findByShortId(page: Page, shortId: string, address: string) {
   await dialog
     .getByRole("combobox", { name: "Alles durchsuchen" })
     .fill(shortId);
-  await expect(dialog.getByRole("option")).toHaveCount(1);
+  await expect(dialog.getByRole("option").locator("[data-hit]")).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`${address}$`));
   await expect(page.getByRole("heading", { name: "Wartung" })).toBeVisible();

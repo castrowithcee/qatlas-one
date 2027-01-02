@@ -5,6 +5,9 @@ import {
 } from "@/lib/automations/base-rules";
 import { FAILURE_REASONS, NOTHING_TO_DO } from "@/lib/automations/rules";
 
+/** Why a step that goes through entries had nothing to do. */
+export const NOTHING_FOUND = "nothing_found";
+
 /** Why a run or one of its steps ended as it did. Without server code, for the API and for windows. */
 export const WORKFLOW_REASONS = [
   ...new Set([
@@ -19,6 +22,9 @@ export const WORKFLOW_REASONS = [
       "no_date",
       "too_many_steps",
       "too_many_passes",
+      "table_unavailable",
+      "search_too_slow",
+      NOTHING_FOUND,
     ] as const),
   ]),
 ];

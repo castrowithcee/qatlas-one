@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { askToSearch } from "./scope";
 import { useQuickSearch } from "./use-quick-search";
 
 const QuickSearch = vi.hoisted(() => () => null);
@@ -44,5 +45,18 @@ it("stays shut where it is off", async () => {
   rerender(false);
   act(() => void press());
   await waitFor(() => expect(result.current.Dialog).toBe(QuickSearch));
+  unmount();
+});
+
+it("opens narrowed to what it is asked for, and its key widens it again", async () => {
+  const scope = { kind: "place" as const, id: "s", name: "Vertrieb" };
+  // Also before the frame listens.
+  askToSearch(scope);
+  const { result, unmount } = renderHook(() => useQuickSearch("/a"));
+  await waitFor(() => expect(result.current.Dialog).toBe(QuickSearch));
+  expect(result.current.scope).toBe(scope);
+  act(() => void press());
+  expect(result.current.Dialog).toBe(QuickSearch);
+  expect(result.current.scope).toBeUndefined();
   unmount();
 });

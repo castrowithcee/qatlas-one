@@ -1,8 +1,13 @@
-import { conditionsSchema, casesSchema } from "./check";
+import {
+  casesSchema,
+  conditionsSchema,
+  filterSchema,
+  valuesSchema,
+} from "./check";
 import { dataInText, readDataPath, readValue } from "./data";
-import type { Setting } from "./directory";
+import { isPlain, type Setting } from "./directory";
 import { WORKFLOW_DIRECTORY } from "./areas";
-import type { Checking, Known } from "./handler";
+import type { Checking, Known, KnownField } from "./handler";
 import { WORKFLOW_HANDLERS } from "./handlers";
 import { triggerFirst, type Workflow } from "./schema";
 
@@ -20,6 +25,13 @@ export async function checkSteps(
     (type) => WORKFLOW_DIRECTORY.step(type)?.kind === "trigger",
   );
   const byId = new Map(workflow.steps.map((step) => [step.id, step]));
+  const brought = new Map<string, Record<string, Known>>();
+  for (const { id, type, settings } of workflow.steps) {
+    const { knows } = WORKFLOW_HANDLERS.step(type) ?? {};
+    if (knows) {
+      brought.set(id, await knows(of.place.placeId, settings, of.client));
+    }
+  }
 
   /** What is known of the object that the data names, and of which type it is. */
   const resolve = (
@@ -38,13 +50,15 @@ export async function checkSteps(
       const list = resolve(source.settings[data.itemOf]);
       return list && { ...list, field: path.field };
     }
-    const known = WORKFLOW_HANDLERS.step(source.type)?.knows?.(
-      of.place.placeId,
-      source.settings,
-    )[data.name];
+    const known = brought.get(source.id)?.[data.name];
     return { type: data.type, known: known ?? {}, field: path.field };
   };
-  const knownOf = (raw: unknown): Known => resolve(raw)?.known ?? {};
+  const knownOf = (raw: unknown): Known => {
+    const found = resolve(raw);
+    if (!found) return {};
+    const { type, known, field } = found;
+    return field === null ? { ...known, type } : known;
+  };
 
   /**
    * The field that somebody added which the data names, null when it is not there. Undefined when it names none or nobody
@@ -79,6 +93,21 @@ export async function checkSteps(
         ? [value.data]
         : dataInText(value.text);
   };
+  /** Why the field cannot be compared with objects that are among these. */
+  const refuseObjects = async (
+    field: KnownField | undefined,
+    values: unknown[],
+  ): Promise<string | null> => {
+    for (const path of values.flatMap(dataIn)) {
+      const known = knownOf(path);
+      if (known.type === undefined || isPlain(known.type)) continue;
+      const refused = field?.refuseObject
+        ? await field.refuseObject(known)
+        : "Only a field that leads to an object is compared with one.";
+      if (refused) return refused;
+    }
+    return null;
+  };
   const literals = (values: unknown[]) =>
     values.flatMap((raw) => {
       const value = readValue(raw);
@@ -97,6 +126,16 @@ export async function checkSteps(
         return missing(...dataInText(raw as string));
       case "value":
         return missing(...dataIn(raw));
+      case "filter":
+        return missing(
+          ...filterSchema
+            .parse(raw)
+            .flatMap(({ values }) => values.flatMap(dataIn)),
+        );
+      case "values":
+        return missing(
+          ...valuesSchema.parse(raw).flatMap(({ value }) => dataIn(value)),
+        );
       case "person":
       case "time": {
         const [path] = dataIn(raw);
@@ -117,7 +156,8 @@ export async function checkSteps(
             field === null
               ? NO_FIELD
               : ((await field?.refuse(comparison, literals(values))) ??
-                (await missing(...values.flatMap(dataIn))));
+                (await missing(...values.flatMap(dataIn))) ??
+                (await refuseObjects(field, values)));
           if (refused) return refused;
         }
         return null;
@@ -131,7 +171,8 @@ export async function checkSteps(
           const given = literals(values);
           const refused =
             (given.length > 0 ? await field?.refuse("eq", given) : null) ??
-            (await missing(...values.flatMap(dataIn)));
+            (await missing(...values.flatMap(dataIn))) ??
+            (await refuseObjects(field, values));
           if (refused) return refused;
         }
         return null;

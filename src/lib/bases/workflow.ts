@@ -7,6 +7,7 @@ import {
   type StepType,
   type WorkflowArea,
 } from "@/lib/workflows/directory";
+import { BASE_MATCHES } from "./rules";
 
 /** What bases and their entries bring to workflows. */
 
@@ -17,7 +18,7 @@ const TRIGGER: Pick<StepType, "kind" | "places" | "outlets"> & {
   places: ["base"],
   outlets: ONE_WAY,
   data: [
-    { name: "entry", type: "entry" },
+    { name: "entry", type: "entry", of: "tableId" },
     { name: "table", type: "table" },
     { name: "base", type: "base" },
     { name: "day", type: "date" },
@@ -31,6 +32,23 @@ const field = (of: string, fits: string): Setting => ({
   byId: "",
   fits,
 });
+/** The fields of a table that is named, or of what is in the data. */
+const fieldsOf = (of: string, fits: string) => ({ of, byId: "", fits });
+/** One or all that a search has found. */
+const ENTRIES: Setting = {
+  name: "entries",
+  kind: "data",
+  objects: ["entry"],
+  several: true,
+};
+/** Without touching the other links of the field. */
+const LINK_MODES = ["add", "remove"] as const;
+const ACTION: Pick<StepType, "kind" | "places" | "outlets"> = {
+  kind: "action",
+  places: EVERYWHERE,
+  outlets: ONE_WAY,
+};
+
 const WANTED: Setting = {
   name: "value",
   kind: "value",
@@ -95,5 +113,64 @@ export const BASE_WORKFLOW = {
       outlets: ONE_WAY,
       data: [],
     },
+    {
+      ...ACTION,
+      type: "entry.search",
+      settings: [
+        TABLE,
+        {
+          name: "match",
+          kind: "choice",
+          choices: BASE_MATCHES,
+          optional: true,
+        },
+        {
+          ...{ name: "filter", kind: "filter", optional: true },
+          ...fieldsOf("tableId", "compared"),
+        },
+        {
+          ...{ name: "sort", kind: "sort", optional: true },
+          ...fieldsOf("tableId", "sorted"),
+        },
+      ],
+      data: [
+        { name: "entries", type: "entry", list: true, of: "tableId" },
+        { name: "count", type: "number" },
+        { name: "more", type: "boolean" },
+      ],
+    },
+    {
+      ...ACTION,
+      type: "entry.create",
+      settings: [
+        TABLE,
+        {
+          ...{ name: "values", kind: "values", optional: true },
+          ...fieldsOf("tableId", "written"),
+        },
+      ],
+      data: [{ name: "entry", type: "entry", of: "tableId" }],
+    },
+    {
+      ...ACTION,
+      type: "entry.change",
+      settings: [
+        ENTRIES,
+        { name: "values", kind: "values", ...fieldsOf("entries", "written") },
+      ],
+      data: [],
+    },
+    {
+      ...ACTION,
+      type: "entry.link",
+      settings: [
+        ENTRIES,
+        field("entries", "link"),
+        { name: "mode", kind: "choice", choices: LINK_MODES },
+        { name: "targets", kind: "value", of: "fieldId", objects: true },
+      ],
+      data: [],
+    },
+    { ...ACTION, type: "entry.delete", settings: [ENTRIES], data: [] },
   ],
 } as const satisfies WorkflowArea;

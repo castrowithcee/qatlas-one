@@ -1,14 +1,10 @@
 import type { PoolClient } from "pg";
-import type {
-  BaseFailureReason,
-  WorkflowBaseTrigger,
-} from "@/lib/automations/base-rules";
+import type { WorkflowBaseTrigger } from "@/lib/automations/base-rules";
 import {
   checkBaseTrigger,
   checkNewEntryValue,
   NO_VALUE,
 } from "@/lib/automations/check-base";
-import type { FailureReason } from "@/lib/automations/rules";
 import {
   hasOptions,
   type BaseFieldType,
@@ -27,11 +23,7 @@ import {
   type StepHandler,
   type StepRun,
 } from "@/lib/workflows/handler";
-import {
-  changeBaseEntry,
-  selectEntry,
-  type WriteBaseEntryResult,
-} from "./entries";
+import { changeBaseEntry, selectEntry } from "./entries";
 import {
   comparedAs,
   isMoment,
@@ -40,7 +32,11 @@ import {
   type ComparedAs,
   type EntryField,
 } from "./entry";
+import type { NumberFormat } from "./fields";
 import { checkConditions } from "./entry-filter";
+import { refuseTarget } from "./link-targets";
+import { numberText } from "./value-text";
+import { ENTRY_REFUSALS, ENTRY_STEPS } from "./workflow-entries";
 
 /** Carrying out what bases and their entries bring to workflows, see workflow.ts. */
 
@@ -105,12 +101,42 @@ async function readEntry(
   const named =
     entry.links?.[field.id]?.targets ?? entry.files?.[field.id]?.files;
   if (named) {
+    const names = named.map(({ name }) => name ?? "");
+    // Of very many only the first ones have a name here.
+    if ([value].flat().length > names.length) names.push("…");
+    return { ...found, text: async () => names.join(", ") };
+  }
+  if (found.type === "number") {
     return {
       ...found,
-      text: async () => named.map(({ name }) => name ?? "").join(", "),
+      text: async () => {
+        const format = await selectFormat(client, field, as.fieldId);
+        return [value]
+          .flat()
+          .map((one) => numberText(one as number, format))
+          .join(", ");
+      },
     };
   }
   return { ...found, text: textOf(client, as, found) };
+}
+
+/** How the numbers of a field read. fieldId: of a lookup the field that it reads. */
+async function selectFormat(
+  client: PoolClient,
+  { result, lookup }: EntryField,
+  fieldId: string,
+): Promise<NumberFormat | null> {
+  const formula = result ?? lookup?.result;
+  const type = formula?.kind === "list" ? formula.of : formula;
+  if (type?.kind === "number") return type.format;
+  const { rows } = await client.query<{
+    kind: string | null;
+    currency: string | null;
+  }>(`SELECT number_format AS kind, currency FROM base_field WHERE id = $1`, [
+    fieldId,
+  ]);
+  return rows[0]?.kind ? (rows[0] as NumberFormat) : null;
 }
 
 function textOf(
@@ -167,6 +193,7 @@ async function findField(
   return {
     type: as ? plainType(as.type) : "value",
     list: as?.list ?? false,
+    refuseObject: (known) => refuseTarget(client, field.id, known),
     async refuse(comparison, values) {
       // Only data: what it is shows when the workflow runs.
       if (values.length === 0) {
@@ -239,16 +266,6 @@ const trigger = (type: WorkflowBaseTrigger["type"]): StepHandler => ({
   },
 });
 
-const REFUSALS: Partial<
-  Record<WriteBaseEntryResult["status"], FailureReason | BaseFailureReason>
-> = {
-  not_found: "not_editable",
-  forbidden: "not_editable",
-  invalid_value: "value_unavailable",
-  locked: "base_locked",
-  restricted: "not_editable",
-};
-
 const SET_FIELD: StepHandler = {
   async check({ client, place }, settings, known) {
     const { placeId, tableId } = known(settings.entry);
@@ -309,7 +326,7 @@ const SET_FIELD: StepHandler = {
     if (written.status === "changed") {
       return written.entry.version === version ? { nothing: "unchanged" } : {};
     }
-    const reason = REFUSALS[written.status];
+    const reason = ENTRY_REFUSALS[written.status];
     throw reason
       ? new Refused(reason)
       : new Error(`Unexpected: ${written.status}`);
@@ -345,5 +362,6 @@ export const BASE_HANDLERS: AreaHandlers = {
     "entry.button_pressed": trigger("entry.button_pressed"),
     "entry.form_submitted": trigger("entry.form_submitted"),
     "entry.set_field": SET_FIELD,
+    ...ENTRY_STEPS,
   },
 };

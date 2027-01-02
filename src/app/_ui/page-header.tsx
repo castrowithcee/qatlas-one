@@ -22,6 +22,7 @@ export function PageHeader({
   action,
   back,
   titleField,
+  isShort = false,
   level = 1,
 }: {
   title: string;
@@ -40,6 +41,8 @@ export function PageHeader({
   action?: ReactNode;
   /** Way back on a phone, where there is no sidebar. */
   back?: HeaderLink;
+  /** On a phone the title is cut off instead of taking a second line. */
+  isShort?: boolean;
   /** 2 for a part of a page that has its title above. */
   level?: 1 | 2;
 }) {
@@ -74,7 +77,9 @@ export function PageHeader({
         )}
         {icon && <span className="flex shrink-0">{icon}</span>}
         {titleField ?? (
-          <Title className="max-w-full min-w-0 text-xl leading-[1.625rem] font-[650] tracking-tight break-words">
+          <Title
+            className={`max-w-full min-w-0 text-xl leading-[1.625rem] font-[650] tracking-tight break-words ${isShort ? "max-md:truncate" : ""}`}
+          >
             {titleHref ? <Link href={titleHref}>{title}</Link> : title}
           </Title>
         )}

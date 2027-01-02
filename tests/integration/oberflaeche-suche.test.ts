@@ -202,6 +202,22 @@ describe("the search page", () => {
     }
   });
 
+  it("narrows down to a page with all below it, for who may read it", async () => {
+    const top = addPage({ title: "Astfund oben" });
+    const middle = addPage({ title: "Astfund mitte", below: top });
+    const low = addPage({ title: "Astfund unten", below: middle });
+    const beside = addPage({ title: "Astfund daneben" });
+    const foreign = addPage({ title: "Astfund fremd", in: "x" });
+    const path = `/suche?q=Astfund&page=${middle}`;
+    const html = await open("viewer", path);
+    expect(hitsOf(html)).toEqual([middle, low].sort());
+    expect(choicesOf(html, "Seite")).toEqual(["Astfund mitte"]);
+    // Without the right to read it, it is no filter.
+    const passed = await open("viewer", `/suche?q=Astfund&page=${foreign}`);
+    expect(hitsOf(passed)).toEqual([top, middle, low, beside].sort());
+    expect(passed).not.toContain("Astfund fremd");
+  });
+
   it("shows each account its own hits under a shared address", async () => {
     const path = `/suche?q=Teilfund&titel=1&ort=${places.a}`;
     for (const [who, expected] of [

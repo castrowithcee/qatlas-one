@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   afterAll,
   afterEach,
@@ -12,23 +12,14 @@ import {
   createBaseApp,
   createBasePageForm,
   giveAppAccess,
-  issueFormChallenge,
-  makeAppPublic,
-  previewPublicApp,
   publishBaseApp,
   sendAppForm,
   sendBasePageForm,
-  sendPublicForm,
-  type AppFormPlace,
 } from "@/lib/apps";
-import type { AppDocument } from "@/lib/apps/format";
 import { changeBaseAutomation, listBaseAutomations } from "@/lib/automations";
 import { changeBaseEntry, createBase, getBaseEntry } from "@/lib/bases";
 import { writeEntries } from "@/lib/bases/entries";
-import type { AltchaChallenge } from "@/lib/bot-protection/challenge";
-import { solveBotChallenge } from "@/lib/bot-protection/solve";
 import { withActingAccount } from "@/lib/db";
-import { createBlockId } from "@/lib/pages/format/ids";
 import { createStorageKey } from "@/lib/storage";
 import { muteWebhooks } from "@/lib/webhooks";
 import {
@@ -56,6 +47,11 @@ import {
   ws,
 } from "./persoenlicher-bereich-daten";
 import { waitFor } from "./stack";
+import {
+  appWithForm,
+  openToAll,
+  sendWithoutAccount,
+} from "./workflows-form-daten";
 import { clear, flow, publish } from "./workflows-run-daten";
 
 // What sets a workflow of a base off: any change of an entry, a form, and a condition that comes true, with links and
@@ -295,59 +291,18 @@ describe("a condition that comes true", () => {
 });
 
 describe("a form", () => {
-  const page = createBlockId();
-  const block = createBlockId();
-  const document = (): AppDocument =>
-    ({
-      version: 1,
-      pages: [
-        {
-          ...{ id: page, name: "Melden", kind: "free" },
-          blocks: [
-            {
-              ...{ id: block, x: 0, y: 0, w: 12, h: 1 },
-              ...{ type: "form", tableId: wines.id },
-              fields: [{ fieldId: wines.name }, { fieldId: field.maker }],
-            },
-          ],
-        },
-      ],
-    }) as unknown as AppDocument;
-
-  async function sendWithoutAccount(
-    at: AppFormPlace,
-    values: Record<string, unknown>,
-  ) {
-    let challenge: AltchaChallenge;
-    // The form was opened some time ago, or it would be taken for one that a machine fills in.
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() - 3_000 });
-    try {
-      challenge = got(await issueFormChallenge(at), "ok")
-        .challenge as AltchaChallenge;
-    } finally {
-      vi.useRealTimers();
-    }
-    const proof = (await solveBotChallenge(challenge))!;
-    const input = { values, proof, trap: "" };
-    return sendPublicForm(at, input, {
-      headers: new Headers({
-        "x-forwarded-for": `10.${randomInt(100, 200)}.${randomInt(256)}.${randomInt(1, 255)}`,
-      }),
-      ...{ key: randomUUID(), body: JSON.stringify(input) },
-    });
-  }
-
   it("sets off what waits for one, wherever it is, and nothing else does", async () => {
     const { id: base } = place;
     const form = await on("entry.form_submitted");
     const created = await on("entry.created");
     const any = await on("entry.changed");
     const counts = () => [form, created, any].map(timesOf);
+    const { document, formIn } = appWithForm(wines.id, [
+      wines.name,
+      field.maker,
+    ]);
     const { app } = got(
-      await createBaseApp(owner, base, {
-        name: "Melden",
-        document: document(),
-      }),
+      await createBaseApp(owner, base, { name: "Melden", document }),
       "created",
     );
     got(await publishBaseApp(owner, base, app.id, { version: 1 }), "published");
@@ -357,18 +312,14 @@ describe("a form", () => {
       }),
       "granted",
     );
-    const at = { appId: app.id, pageId: page, blockId: block };
+    const at = formIn(app.id);
     const values = { [wines.name]: "Gemeldet", [field.maker]: [maker.north] };
     expect(await sendAppForm(actor("colleague"), at, values)).toEqual({
       status: "sent",
     });
     expect(counts()).toEqual([1, 1, 0]);
 
-    const { preview } = got(await previewPublicApp(owner, base, app.id), "ok");
-    got(
-      await makeAppPublic(owner, base, app.id, { token: preview.token }),
-      "public",
-    );
+    await openToAll(owner, base, app.id);
     expect(
       await sendWithoutAccount(at, { [wines.name]: "Ohne Konto" }),
     ).toEqual({ status: "sent" });

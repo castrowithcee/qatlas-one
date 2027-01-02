@@ -131,15 +131,23 @@ export const selectDocuments = async (
     )
   ).rows[0]!;
 
-/** The settings that name a project or webhook, which not everybody who manages the place has to see. */
-const hidingSettings = ({ type }: Workflow["steps"][number]) =>
-  (WORKFLOW_DIRECTORY.step(type)?.settings ?? []).flatMap((setting) =>
-    setting.kind === "id" && ["project", "webhook"].includes(setting.of)
-      ? [setting.name]
-      : [],
+/**
+ * The settings that name a project, a webhook or a table, which not everybody who manages the place has to see. The
+ * table of a trigger is one of the place itself.
+ */
+const hidingSettings = ({ type }: Workflow["steps"][number]) => {
+  const step = WORKFLOW_DIRECTORY.step(type);
+  const hiding = [
+    "project",
+    "webhook",
+    ...(step?.kind === "trigger" ? [] : ["table"]),
+  ];
+  return (step?.settings ?? []).flatMap((setting) =>
+    setting.kind === "id" && hiding.includes(setting.of) ? [setting.name] : [],
   );
+};
 
-/** Those of these projects and webhooks that the actor sees. */
+/** Those of these projects, webhooks and tables that the actor sees. */
 async function selectSeen(
   client: PoolClient,
   ...workflows: Workflow[]
@@ -151,7 +159,8 @@ async function selectSeen(
   if (ids.length === 0) return new Set();
   const { rows } = await client.query<{ id: string }>(
     `SELECT id FROM project WHERE id = ANY ($1::uuid[])
-     UNION ALL SELECT id FROM webhook WHERE id = ANY ($1::uuid[])`,
+     UNION ALL SELECT id FROM webhook WHERE id = ANY ($1::uuid[])
+     UNION ALL SELECT id FROM base_table WHERE id = ANY ($1::uuid[])`,
     [ids],
   );
   return new Set(rows.map(({ id }) => id));
@@ -175,7 +184,7 @@ const withSettings = (
   })),
 });
 
-/** Null in place of each project and webhook that the actor does not see. */
+/** Null in place of each project, webhook and table that the actor does not see. */
 const withoutHidden = async (
   client: PoolClient,
   workflow: Workflow,
@@ -213,7 +222,7 @@ async function withHidden(
 
 type Told = {
   workflow: WorkflowState;
-  /** What is being changed, or what runs when that is the same. A hidden project or webhook is null. */
+  /** What is being changed, or what runs when that is the same. A hidden project, webhook or table is null. */
   document: Workflow;
   /** What keeps that from being published. */
   findings: Finding[];
@@ -243,7 +252,7 @@ export type StoredWorkflow = Pick<
   "id" | "name" | "active" | "pauseReason" | "account" | "createdAt"
 > &
   Stored<Workflow> & {
-    /** Whether a null there stands for a project or webhook that is hidden from the actor. */
+    /** Whether a null there stands for a project, webhook or table that is hidden from the actor. */
     hides: Record<keyof Stored<Workflow>, boolean>;
   };
 

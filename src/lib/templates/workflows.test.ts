@@ -22,11 +22,13 @@ const [PERSON, LABEL, OPTION, PROJECT, NEW_LABEL, NEW_OPTION] = [
 const FIELD = { person: id(20), date: id(21), select: id(22), text: id(23) };
 const NEW = { select: id(32), text: id(33), table: id(45) };
 const [TABLE, LINK, TAKEN] = [id(40), id(41), id(42)];
+const PAPER = id(46);
 const types = new Map<string, BaseFieldType>([
   [FIELD.person, "person"],
   [FIELD.date, "date"],
   [FIELD.select, "single_select"],
   [FIELD.text, "text"],
+  [PAPER, "file"],
 ]);
 const ids = new Map([
   [LABEL, NEW_LABEL],
@@ -37,6 +39,7 @@ const ids = new Map([
   [FIELD.text, NEW.text],
   [TABLE, NEW.table],
   [LINK, LINK],
+  [PAPER, PAPER],
 ]);
 const carry = (workflow: Workflow, known = ids) =>
   carriedWorkflow(workflow, {
@@ -259,6 +262,54 @@ describe("a workflow of several steps in a template", () => {
     );
     expect(carry(entered({ sectionId: PROJECT }))).toBeNull();
     expect(carry(entered({}))).toEqual(entered({}));
+  });
+
+  it("searches and writes the tables, fields and entries of today", () => {
+    const entries = (
+      at: { table: string; select: string; text: string; option: string },
+      link = TAKEN,
+      more: object[] = [],
+    ): Workflow => ({
+      version: 1,
+      steps: [
+        {
+          ...{ id: "start", type: "entry.created" },
+          settings: { tableId: at.table },
+        },
+        {
+          ...{ id: "find", type: "entry.search" },
+          settings: {
+            tableId: at.table,
+            filter: [
+              { field: at.select, comparison: "eq", values: [at.option] },
+              { field: LINK, comparison: "eq", values: [link] },
+            ],
+            sort: [{ field: at.text }],
+          },
+        },
+        {
+          ...{ id: "change", type: "entry.change" },
+          settings: {
+            entries: "find.entries",
+            values: [{ field: at.select, value: at.option }, ...more],
+          },
+        },
+      ],
+      connections: [],
+    });
+    const before = { table: TABLE, ...FIELD, option: OPTION };
+    const after = { ...NEW, option: NEW_OPTION };
+    expect(carry(entries(before))).toEqual(entries(after));
+    expect(carry(entries({ ...before, table: id(44) }))).toBeNull();
+    expect(carry(entries(before, id(43)))).toBeNull();
+    for (const personal of [
+      { field: FIELD.person, value: PERSON },
+      { field: FIELD.date, value: "2026-01-01" },
+      // The file stays with the original.
+      { field: PAPER, value: [PERSON] },
+    ]) {
+      expect(carry(entries(before, TAKEN, [personal]))).toBeNull();
+    }
   });
 
   it("is judged apart from its draft, and each loss is told", () => {

@@ -249,8 +249,8 @@ const withObject = (
   type: "section" | "comment",
   select: (run: StepRun, settings: Settings) => Promise<string | null>,
 ): Omit<StepHandler, "check"> => ({
-  knows: (placeId, settings) => ({
-    ...TRIGGER.knows!(placeId, settings),
+  knows: (placeId) => ({
+    ...{ task: { placeId }, project: { placeId } },
     [type]: { placeId },
   }),
   async run(run, settings) {
