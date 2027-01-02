@@ -22,6 +22,7 @@ import {
   BASE_CANCEL_REASONS,
   BASE_FAILURE_REASONS,
   BASE_PAUSE_REASONS,
+  BASE_TRIGGER_TYPES,
   type BaseAutomationAction,
   type BaseAutomationRunReason,
   type BaseAutomationTrigger,
@@ -66,6 +67,8 @@ type Rule = {
   name: string;
   /** It is more than a rule or has changes that are not published: here it is only switched and deleted. */
   readOnly: boolean;
+  /** There is something to switch on. Its trigger can still be none of a rule. */
+  isPublished: boolean;
   active: boolean;
   pausedAt: string | null;
   /** The account it acts for. */
@@ -183,7 +186,7 @@ const PROJECT: Shown<Automation> = {
 const BASE: Shown<BaseAutomation> = {
   place: "base",
   columns: `a.place_id AS "baseId",
-  CASE WHEN a.trigger_type IS NOT NULL THEN jsonb_build_object('type', a.trigger_type, 'tableId', a.table_id)
+  CASE WHEN a.trigger_type IN (${BASE_TRIGGER_TYPES.map((type) => `'${type}'`).join(", ")}) THEN jsonb_build_object('type', a.trigger_type, 'tableId', a.table_id)
     || CASE WHEN a.trigger_field IS NULL THEN '{}' ELSE jsonb_build_object('fieldId', a.trigger_field) END
     || CASE WHEN a.trigger_comparison IS NULL OR a.trigger_type <> 'entry.field_changed' THEN '{}'
             ELSE jsonb_build_object('comparison', a.trigger_comparison) END
@@ -202,7 +205,7 @@ const BASE: Shown<BaseAutomation> = {
 };
 
 const ruleColumns = (kind: Shown<OneOf>) => `a.id, a.name, ${kind.columns},
-  ${ACTION_SQL} AS action, a.action IS NULL OR a.draft IS NOT NULL AS "readOnly", a.paused_at IS NULL AS active, a.pause_reason AS "pauseReason",
+  ${ACTION_SQL} AS action, a.action IS NULL OR a.draft IS NOT NULL AS "readOnly", a.published IS NOT NULL AS "isPublished", a.paused_at IS NULL AS active, a.pause_reason AS "pauseReason",
   ${instant("a.paused_at")} AS "pausedAt", ${personSql("a.account_id")} AS account, a.token_name AS "tokenName",
   (SELECT json_build_object('status', r.status, 'finishedAt', ${instant("r.finished_at")})
      FROM automation_run r WHERE r.automation_id = a.id AND r.status IN ('done', 'failed')

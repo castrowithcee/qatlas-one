@@ -215,6 +215,15 @@
           }
         }
       },
+      "changed": {
+        "label": "Eintrag geändert",
+        "help": "Ein Eintrag der Tabelle ändert sich, in welchen Feldern auch immer. Was zusammen gespeichert wird, zählt einmal. Das Anlegen zählt nicht.",
+        "settings": {
+          "tableId": {
+            "label": "Tabelle"
+          }
+        }
+      },
       "field_changed": {
         "label": "Feld eines Eintrags geändert",
         "help": "Ein Feld eines Eintrags der Tabelle ändert sich. Das Anlegen zählt nicht.",
@@ -231,7 +240,7 @@
           },
           "value": {
             "label": "Wert",
-            "help": "Es zählt nur eine Änderung, nach der das Feld so ist und vorher nicht war. Ohne Angabe zählt jede, mit null eine, die das Feld leert."
+            "help": "Es zählt nur eine Änderung, nach der das Feld so ist und vorher nicht war. Ohne Angabe zählt jede, mit null eine, die das Feld leert. Von mehreren Werten zählt ein einzelner, der neu ist, bei einer Verknüpfung die ID des Ziels. Dateien kennen nur null."
           }
         }
       },
@@ -272,6 +281,15 @@
           },
           "fieldId": {
             "label": "Knopf"
+          }
+        }
+      },
+      "form_submitted": {
+        "label": "Formular ausgefüllt",
+        "help": "Ein Formular legt einen Eintrag in der Tabelle an: in einer App, auch ohne Konto, oder auf einer Seite.",
+        "settings": {
+          "tableId": {
+            "label": "Tabelle"
           }
         }
       },

@@ -432,6 +432,8 @@ export function sendBasePageForm(
       actor.accountId.toLowerCase(),
     );
     if (checked.status !== "ok") return checked;
+    // As in app.add_form_entry: what waits for a form goes by it.
+    await client.query("SELECT set_config('app.is_form_sent', 'on', true)");
     const result = await writeEntries(client, baseId, tableId, [
       { values: { ...checked.values, ...checked.links } },
     ]);

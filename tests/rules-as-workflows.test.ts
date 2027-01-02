@@ -60,6 +60,19 @@ describe("a rule as a workflow", () => {
     }
   });
 
+  it("is none when something else sets the workflow off", () => {
+    const like = workflowOfRule(BASE_RULES[0]!);
+    for (const type of ["entry.changed", "entry.form_submitted"]) {
+      const workflow = structuredClone(like);
+      Object.assign(workflow.steps[0]!, { type, settings: { tableId: A } });
+      expect(checkWorkflow(workflow, "base", WORKFLOW_DIRECTORY)).toEqual([]);
+      expect(checkWorkflow(workflow, "project", WORKFLOW_DIRECTORY)).toEqual([
+        expect.objectContaining({ code: "wrong_place" }),
+      ]);
+      expect(ruleOfWorkflow(workflow)).toBeNull();
+    }
+  });
+
   it("keeps the ids and positions of a workflow that it changes", () => {
     const rule = BASE_RULES[0]!;
     const like = workflowOfRule(rule);
