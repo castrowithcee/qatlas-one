@@ -2,10 +2,13 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { ChildProcess } from "node:child_process";
 import type { Socket } from "node:net";
+import type { QueryConfig } from "pg";
 import type { Actor } from "@/lib/auth/actor";
 import { actingStatements } from "@/lib/db/acting";
 import { namedStorageLimit } from "@/lib/db/storage-limit";
 import { psqlConnection, RESET_SESSION } from "./stack";
+
+export { outsideReads, readTogether } from "@/lib/db/reads";
 
 // Stand-in for src/lib/db in operation-level tests: the stack publishes no database port, so the
 // domain operations run their queries through a psql session of buketz_app for each transaction.
@@ -119,7 +122,9 @@ class Session {
     return out;
   }
 
-  async query(text: string, values: unknown[] = []) {
+  async query(asked: string | QueryConfig, sent: unknown[] = []) {
+    const { text, values = [] } =
+      typeof asked === "string" ? { text: asked, values: sent } : asked;
     const sql = text
       .replace(/\$(\d+)/g, (_, n: string) => literal(values[Number(n) - 1]))
       .trim();
