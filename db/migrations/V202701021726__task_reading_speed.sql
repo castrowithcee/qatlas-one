@@ -19,6 +19,3 @@ AS $$
      AND NOT EXISTS (SELECT 1 FROM app.task x WHERE x.id = r.task_id AND x.deleted_at IS NOT NULL)
      AND r.project_id <> ALL (ARRAY(SELECT app.concealed_projects()))
 $$;
-
--- One row for each of a few tasks. With the usual guess of 1,000 PostgreSQL reads all tasks of the instance to join them.
-ALTER FUNCTION app.task_homes(uuid[]) ROWS 10;
