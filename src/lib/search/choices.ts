@@ -63,6 +63,27 @@ export function getChannelChoices(
   });
 }
 
+/** A page that a search can be narrowed to, with all below it. */
+export type PageChoice = { id: string; name: string };
+
+/** Of the pages that are asked for those that the actor may read. */
+export async function getPageChoices(
+  actor: Actor,
+  asked: string[],
+): Promise<PageChoice[]> {
+  const ids = asked.filter((id) => UUID.test(id));
+  if (ids.length === 0) return [];
+  return withActingAccount(actor, async (client) => {
+    const { rows } = await client.query<PageChoice>(
+      `SELECT p.id, p.title AS name FROM page p
+        WHERE p.id = ANY ($1::uuid[]) AND p.deleted_at IS NULL
+        ORDER BY lower(p.title), p.id`,
+      [ids],
+    );
+    return rows;
+  });
+}
+
 export async function selectOwnWorkspaces(
   client: PoolClient,
   actor: Actor,
