@@ -201,7 +201,10 @@ const objectsIn = (data: ShownData): ShownObject[] =>
         : [],
   );
 
-/** What is not there once the test is taken back would have been made by it, so its id leads nowhere. */
+/**
+ * What is not there once the test is taken back would have been made by it, so its id leads nowhere. Something else keeps
+ * the short id that it has: a test numbers nothing for good.
+ */
 async function markNew(actor: Actor, steps: TestedStep[]): Promise<void> {
   const shown = steps
     .flatMap(({ uses, data }) => [...objectsIn(uses), ...objectsIn(data)])
@@ -210,7 +213,11 @@ async function markNew(actor: Actor, steps: TestedStep[]): Promise<void> {
   for (const { type, id } of shown) naming.want({ object: { type, id } });
   await withActingAccount(actor, (client) => naming.find(client));
   for (const object of shown) {
-    if (naming.show(object).state === "visible") continue;
+    const now = naming.show(object);
+    if (now.state === "visible") {
+      if ("shortId" in now) Object.assign(object, { shortId: now.shortId });
+      continue;
+    }
     const { type, title } = object;
     for (const key of Object.keys(object)) {
       delete (object as Record<string, unknown>)[key];

@@ -84,7 +84,8 @@ export const MAX_AUTOMATIONS = 50;
 
 /**
  * manual: by a manager. access_lost: the account the rule acts for may not manage the project any
- * more. The others: what the rule names is gone, archived or out of reach of that account.
+ * more. The others: what the rule names is gone, archived or out of reach of that account. A section is named by other
+ * workflows alone.
  */
 export const AUTOMATION_PAUSE_REASONS = [
   "manual",
@@ -92,6 +93,7 @@ export const AUTOMATION_PAUSE_REASONS = [
   "field_unavailable",
   "project_unavailable",
   "webhook_unavailable",
+  "section_unavailable",
 ] as const;
 export type AutomationPauseReason = (typeof AUTOMATION_PAUSE_REASONS)[number];
 

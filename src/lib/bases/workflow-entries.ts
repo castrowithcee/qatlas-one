@@ -10,10 +10,10 @@ import {
 import { filterSchema, sortSchema, valuesSchema } from "@/lib/workflows/check";
 import { readValue } from "@/lib/workflows/data";
 import { isPlain } from "@/lib/workflows/directory";
+import { readConditions, wantedValues } from "@/lib/workflows/filter";
 import { asFieldValue } from "@/lib/workflows/found";
 import {
   Refused,
-  type Found,
   type Known,
   type Reference,
   type Settings,
@@ -261,59 +261,24 @@ async function checkFilter(
   return { ok: conditions };
 }
 
-const TEXTS: readonly BaseFieldType[] = ["text", "long_text", "url", "email"];
-
-/** What a field of this type is compared with, by data. What is empty is nothing that it could be like. */
-async function wantedValues(
-  found: Found,
-  type: BaseFieldType,
-): Promise<unknown[]> {
-  if (found.value === null) return [];
-  const values = [found.value].flat();
-  if (TEXTS.includes(type)) {
-    const texts =
-      found.type === "text" ? values.map(String) : [await found.text()];
-    return texts.filter((text) => text.trim() !== "");
-  }
-  return type === "date"
-    ? Promise.all(
-        values.map((value) => asFieldValue({ ...found, value }, "date")),
-      )
-    : values;
-}
-
 /** The conditions with the data of this run. Null when no entry can meet them. */
 async function readFilter(
   run: StepRun,
   fields: EntryField[],
-  { filter, match }: Settings,
+  settings: Settings,
 ): Promise<BaseCondition[] | null> {
-  const isAll = match !== "any";
-  const conditions: BaseCondition[] = [];
-  let isMissed = false;
-  for (const { field: id, comparison, values } of filterSchema.parse(
-    filter ?? [],
-  )) {
+  const conditions = await readConditions(run, settings, (id) => {
     const field = inTable(fields, id);
     if (!field) throw new Refused("field_unavailable");
     const type = comparedAs(field)?.type;
-    const wanted: unknown[] = [];
-    for (const raw of values) {
-      const given = await run.value(raw);
-      if ("literal" in given) wanted.push(given.literal);
-      else if (type) wanted.push(...(await wantedValues(given, type)));
-    }
-    if (wanted.length > 0) {
-      conditions.push({ fieldId: field.id, comparison, values: wanted });
-    } else if (comparison !== "ne") {
-      if (isAll) return null;
-      isMissed = true;
-    } else if (!isAll) {
-      // Each entry is none of nothing.
-      return [];
-    }
-  }
-  return isMissed && conditions.length === 0 ? null : conditions;
+    return async (found) => (type ? wantedValues(found, type) : []);
+  });
+  return (
+    conditions &&
+    conditions.map(({ field, ...rest }) => ({
+      ...{ fieldId: field.toLowerCase(), ...rest },
+    }))
+  );
 }
 
 const SEARCH: StepHandler = {

@@ -578,7 +578,7 @@ export async function checkReferences(
  * The lock that app.check_task_agent takes. Before the task is locked, because whoever ends a right of the account
  * takes it first and then the tasks.
  */
-async function lockForAgent(
+export async function lockForAgent(
   client: PoolClient,
   actor: Actor,
   agent: string | null | undefined,

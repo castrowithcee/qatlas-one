@@ -131,7 +131,7 @@ const ruleName = ({
   `${trigger.type}, ${action.type}`;
 
 /**
- * Those of the tables, fields and options in the value that are in no way of this place, such as the fields of a task
+ * Those of the tables, sections, fields and options in the value that are in no way of this place, such as the fields of a task
  * that a base makes. Without the statuses, types and fields of a project, which its catalogs tell.
  */
 export async function selectForeign(
@@ -143,6 +143,7 @@ export async function selectForeign(
   if (ids.length === 0) return new Set();
   const { rows } = await client.query<{ id: string }>(
     `SELECT id FROM base_table WHERE id = ANY ($1::uuid[]) AND base_id <> $2
+     UNION ALL SELECT id FROM project_section WHERE id = ANY ($1::uuid[]) AND project_id <> $2
      UNION ALL SELECT id FROM base_field WHERE id = ANY ($1::uuid[]) AND base_id <> $2
      UNION ALL SELECT id FROM base_field_option WHERE id = ANY ($1::uuid[]) AND base_id <> $2
      UNION ALL SELECT f.id FROM field_definition f WHERE f.id = ANY ($1::uuid[]) AND NOT f.archived AND f.project_id <> $2

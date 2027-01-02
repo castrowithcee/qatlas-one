@@ -26,6 +26,7 @@
     "task": {
       "title": "Titel",
       "status": "Status",
+      "statusCategory": "Kategorie des Status",
       "type": "Typ",
       "priority": "Priorität",
       "milestone": "Meilenstein",
@@ -66,7 +67,8 @@
     "base": "Base",
     "item": "Aktueller Eintrag",
     "entries": "Gefundene Einträge",
-    "count": "Anzahl der Einträge",
+    "tasks": "Gefundene Aufgaben",
+    "count": "Anzahl gefunden",
     "more": "Mehr als gelesen"
   },
   "outlets": {
@@ -235,6 +237,28 @@
           }
         }
       },
+      "search": {
+        "label": "Aufgaben suchen",
+        "help": "Findet die Aufgaben eines Projekts oder des ganzen Workspace, auf die die Bedingungen zutreffen, ohne Bedingung alle. Gelesen werden höchstens so viele, wie eine Wiederholung Durchläufe haben darf. „Mehr als gelesen“ sagt, ob es weitere gab.",
+        "settings": {
+          "projectId": {
+            "label": "Projekt",
+            "help": "Ohne Angabe alle Projekte des Workspace, die das Konto sieht und die nicht archiviert sind."
+          },
+          "match": {
+            "label": "Wann",
+            "help": "Ob alle Bedingungen zutreffen müssen oder eine genügt. Ohne Angabe alle."
+          },
+          "filter": {
+            "label": "Bedingungen",
+            "help": "Ein Status oder Typ steht auch für die, die ihm in anderen Listen entsprechen. statusCategory ist open, done oder discarded, agent die ID eines Agents. Termin und Deadline vergleichen sich mit einem Tag als YYYY-MM-DD oder einer Zeit."
+          },
+          "sort": {
+            "label": "Sortiert nach",
+            "help": "Ohne Angabe in der Reihenfolge des Projekts, über alle Projekte die älteste zuerst."
+          }
+        }
+      },
       "create": {
         "label": "Aufgabe anlegen",
         "help": "Legt eine Aufgabe in einem Projekt an.",
@@ -244,6 +268,120 @@
           },
           "title": {
             "label": "Titel"
+          },
+          "description": {
+            "label": "Beschreibung",
+            "help": "In Markdown."
+          },
+          "values": {
+            "label": "Felder",
+            "help": "Was nicht genannt ist, bekommt seinen Vorgabewert. Etiketten ersetzen die der Aufgabe. Ein Status oder Typ gilt als der, der in den Listen der Aufgabe dafür steht. Termin und Deadline nehmen einen Tag als YYYY-MM-DD oder ein Datum aus Daten, agent nimmt die ID eines Agents."
+          },
+          "sectionId": {
+            "label": "Abschnitt",
+            "help": "Einer des Projekts. Ohne Angabe steht die Aufgabe in keinem."
+          }
+        }
+      },
+      "create_subtask": {
+        "label": "Unteraufgabe anlegen",
+        "help": "Legt eine Aufgabe unter einer anderen an, in deren Projekten, soweit das Konto sie bearbeiten darf.",
+        "settings": {
+          "parent": {
+            "label": "Unter"
+          },
+          "title": {
+            "label": "Titel"
+          },
+          "description": {
+            "label": "Beschreibung",
+            "help": "In Markdown."
+          },
+          "values": {
+            "label": "Felder",
+            "help": "Was nicht genannt ist, bekommt seinen Vorgabewert. Etiketten ersetzen die der Aufgabe. Ein Status oder Typ gilt als der, der in den Listen der Aufgabe dafür steht. Termin und Deadline nehmen einen Tag als YYYY-MM-DD oder ein Datum aus Daten, agent nimmt die ID eines Agents."
+          },
+          "sectionId": {
+            "label": "Abschnitt",
+            "help": "Einer aus einem Projekt der Aufgabe darüber. Ohne Angabe steht die neue in keinem."
+          }
+        }
+      },
+      "change": {
+        "label": "Aufgaben ändern",
+        "help": "Ändert Felder einer Aufgabe oder aller Aufgaben einer Liste. Lässt sich eine davon nicht ändern, ändert sich keine.",
+        "settings": {
+          "tasks": {
+            "label": "Aufgaben"
+          },
+          "values": {
+            "label": "Felder",
+            "help": "Etiketten ersetzen die der Aufgabe. Ein Status oder Typ gilt als der, der in den Listen der Aufgabe dafür steht. Termin und Deadline nehmen einen Tag als YYYY-MM-DD oder ein Datum aus Daten, agent nimmt die ID eines Agents."
+          }
+        }
+      },
+      "comment": {
+        "label": "Kommentar schreiben",
+        "help": "Schreibt einen Kommentar zu einer Aufgabe, im Namen des Kontos, für das der Workflow handelt.",
+        "settings": {
+          "task": {
+            "label": "Aufgabe"
+          },
+          "text": {
+            "label": "Text",
+            "help": "In Markdown."
+          }
+        }
+      },
+      "move_to_section": {
+        "label": "In einen Abschnitt verschieben",
+        "help": "Stellt eine Aufgabe oder alle Aufgaben einer Liste ans Ende eines Abschnitts.",
+        "settings": {
+          "tasks": {
+            "label": "Aufgaben"
+          },
+          "projectId": {
+            "label": "Projekt",
+            "help": "Die Aufgaben müssen darin sein."
+          },
+          "sectionId": {
+            "label": "Abschnitt",
+            "help": "Einer des Projekts. Ohne Angabe verlassen die Aufgaben ihren Abschnitt."
+          }
+        }
+      },
+      "add_to_project": {
+        "label": "In ein Projekt aufnehmen",
+        "help": "Nimmt eine Aufgabe oder alle Aufgaben einer Liste in ein weiteres Projekt auf, mit allem, was unter ihnen liegt. Wer es sieht, sieht sie dann auch.",
+        "settings": {
+          "tasks": {
+            "label": "Aufgaben"
+          },
+          "projectId": {
+            "label": "Projekt"
+          },
+          "sectionId": {
+            "label": "Abschnitt",
+            "help": "Einer des Projekts, für die genannten Aufgaben."
+          }
+        }
+      },
+      "move_to_project": {
+        "label": "In ein anderes Projekt verschieben",
+        "help": "Verschiebt eine Aufgabe oder alle Aufgaben einer Liste von einem Projekt in ein anderes, mit allem, was unter ihnen liegt. Ihre übrigen Projekte bleiben.",
+        "settings": {
+          "tasks": {
+            "label": "Aufgaben"
+          },
+          "fromProjectId": {
+            "label": "Aus dem Projekt"
+          },
+          "projectId": {
+            "label": "In das Projekt"
+          },
+          "sectionId": {
+            "label": "Abschnitt",
+            "help": "Einer des neuen Projekts, für die genannten Aufgaben."
           }
         }
       }
@@ -493,6 +631,7 @@
     "field_unavailable": "Ein Feld, das der Schritt nennt, gibt es nicht mehr.",
     "project_unavailable": "Das Projekt ist nicht mehr da, archiviert oder für dieses Konto nicht erreichbar.",
     "webhook_unavailable": "Den Webhook gibt es hier nicht mehr.",
+    "section_unavailable": "Den Abschnitt gibt es nicht mehr, oder er ist für dieses Konto nicht erreichbar.",
     "base_restricted": "Die Base ist beschränkt, und dieses Konto darf ihre Einträge nicht ändern.",
     "paused": "Der Workflow wurde ausgeschaltet oder angehalten.",
     "changed": "Der Workflow wurde geändert, bevor der Lauf begann.",
@@ -513,12 +652,14 @@
     "no_recipient": "Es gibt niemanden, den der Hinweis erreichen könnte.",
     "object_unavailable": "Was ein früherer Schritt geliefert hat, ist nicht mehr da.",
     "comment_unavailable": "Der Kommentar ist nicht mehr da oder für dieses Konto nicht erreichbar.",
+    "not_in_project": "Die Aufgabe ist nicht in diesem Projekt.",
+    "too_many_subtasks": "Unter der Aufgabe liegen mehr Aufgaben, als auf einmal mitkommen können.",
     "no_date": "Es gibt kein Datum, auf das der Lauf warten könnte.",
     "too_many_steps": "Der Lauf hat mehr Schritte, als ein Lauf haben darf. Die Grenze stellt der Betreiber ein.",
     "too_many_passes": "Die Liste ist länger, als eine Wiederholung haben darf. Die Grenze stellt der Betreiber ein.",
     "table_unavailable": "Die Tabelle ist nicht mehr da, archiviert oder für dieses Konto nicht erreichbar.",
     "search_too_slow": "Die Suche braucht Formeln, deren Berechnung zu lange dauert.",
-    "nothing_found": "Es gab keinen Eintrag, mit dem der Schritt arbeiten konnte."
+    "nothing_found": "Es gab nichts, womit der Schritt arbeiten konnte."
   },
   "limits": {
     "title": "Workflows",

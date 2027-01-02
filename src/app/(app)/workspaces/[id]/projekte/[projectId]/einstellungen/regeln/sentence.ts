@@ -195,6 +195,7 @@ export function pauseText(
     project_unavailable:
       "Im Projekt für die neue Aufgabe kann nichts mehr angelegt werden",
     webhook_unavailable: "Den Webhook gibt es nicht mehr",
+    section_unavailable: "Den Abschnitt gibt es nicht mehr",
   }[reason];
 }
 
@@ -205,6 +206,7 @@ const REASONS: Record<AutomationRunReason, string> = {
   project_unavailable:
     "Im Projekt für die neue Aufgabe konnte nichts angelegt werden.",
   webhook_unavailable: "Den Webhook gab es nicht mehr.",
+  section_unavailable: "Den Abschnitt gab es nicht mehr.",
   paused: "Die Regel wurde ausgeschaltet.",
   changed: "Die Regel wurde geändert.",
   at_rest: "Das Projekt war archiviert oder im Papierkorb.",

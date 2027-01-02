@@ -178,14 +178,11 @@ function actionOf(
         : null;
     }
     case "task.create": {
-      const title = titleOf(settings.title, trigger.id, names);
-      return title === null
+      const { projectId, title: text, ...more } = settings;
+      const title = titleOf(text, trigger.id, names);
+      return title === null || Object.keys(more).length > 0
         ? null
-        : {
-            type: "create_task",
-            projectId: settings.projectId as string | null,
-            title,
-          };
+        : { type: "create_task", projectId: projectId as string | null, title };
     }
     case "notification.send": {
       const to = readValue(settings.to);

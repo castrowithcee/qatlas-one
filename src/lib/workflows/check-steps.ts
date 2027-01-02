@@ -50,7 +50,12 @@ export async function checkSteps(
       const list = resolve(source.settings[data.itemOf]);
       return list && { ...list, field: path.field };
     }
-    const known = brought.get(source.id)?.[data.name];
+    const known =
+      brought.get(source.id)?.[data.name] ??
+      // It is where another object is.
+      (data.of === undefined
+        ? undefined
+        : resolve(source.settings[data.of])?.known);
     return { type: data.type, known: known ?? {}, field: path.field };
   };
   const knownOf = (raw: unknown): Known => {

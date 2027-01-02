@@ -312,6 +312,66 @@ describe("a workflow of several steps in a template", () => {
     }
   });
 
+  it("searches and writes tasks with the fields and entries of today", () => {
+    const tasks = (
+      at: { select: string; text: string; option: string; label: string },
+      more: object[] = [],
+    ): Workflow => ({
+      version: 1,
+      steps: [
+        { id: "start", type: "task.created", settings: {} },
+        {
+          ...{ id: "find", type: "task.search" },
+          settings: {
+            projectId: PROJECT,
+            filter: [
+              { field: "labels", comparison: "eq", values: [at.label] },
+              { field: "statusCategory", comparison: "ne", values: ["done"] },
+              {
+                ...{ field: `customFields.${at.select}`, comparison: "eq" },
+                values: [at.option],
+              },
+            ],
+            sort: [{ field: `customFields.${at.text}` }],
+          },
+        },
+        {
+          ...{ id: "change", type: "task.change" },
+          settings: {
+            tasks: "find.tasks",
+            values: [
+              { field: "status", value: at.label },
+              { field: "priority", value: "high" },
+              { field: `customFields.${at.select}`, value: at.option },
+              ...more,
+            ],
+          },
+        },
+        {
+          ...{ id: "move", type: "task.move_to_section" },
+          settings: {
+            tasks: "find.tasks",
+            projectId: PROJECT,
+            sectionId: at.label,
+          },
+        },
+      ],
+      connections: [],
+    });
+    const before = { ...FIELD, option: OPTION, label: LABEL };
+    const after = { ...NEW, option: NEW_OPTION, label: NEW_LABEL };
+    expect(carry(tasks(before))).toEqual(tasks(after));
+    expect(carry(tasks({ ...before, label: id(44) }))).toBeNull();
+    for (const personal of [
+      { field: "assignee", value: PERSON },
+      { field: "agent", value: PERSON },
+      { field: "deadline", value: "2026-01-01" },
+      { field: `customFields.${FIELD.person}`, value: PERSON },
+    ]) {
+      expect(carry(tasks(before, [personal])), personal.field).toBeNull();
+    }
+  });
+
   it("is judged apart from its draft, and each loss is told", () => {
     const good = several(old);
     const bad = workflowOfRule(rule({ type: "notify", accountId: PERSON }));

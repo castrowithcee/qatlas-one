@@ -26,6 +26,7 @@
     "task": {
       "title": "Title",
       "status": "Status",
+      "statusCategory": "Category of the status",
       "type": "Type",
       "priority": "Priority",
       "milestone": "Milestone",
@@ -66,7 +67,8 @@
     "base": "Base",
     "item": "Current entry",
     "entries": "Found entries",
-    "count": "Number of entries",
+    "tasks": "Found tasks",
+    "count": "Number found",
     "more": "More than read"
   },
   "outlets": {
@@ -235,6 +237,28 @@
           }
         }
       },
+      "search": {
+        "label": "Search tasks",
+        "help": "Finds the tasks of a project or of the whole workspace that meet the conditions, without any all of them. It reads at most as many as a repetition may have passes, more tells whether there were further ones.",
+        "settings": {
+          "projectId": {
+            "label": "Project",
+            "help": "Without it all projects of the workspace that the account sees and that are not archived."
+          },
+          "match": {
+            "label": "When",
+            "help": "Whether all conditions have to apply or one is enough. Without it all of them."
+          },
+          "filter": {
+            "label": "Conditions",
+            "help": "A status or type also stands for those that correspond to it in other lists. statusCategory is open, done or discarded, agent the id of an agent. Planned date and deadline are compared with a day as YYYY-MM-DD or a time."
+          },
+          "sort": {
+            "label": "Sorted by",
+            "help": "Without it in the order of the project, over all projects the oldest first."
+          }
+        }
+      },
       "create": {
         "label": "Create a task",
         "help": "Creates a task in a project.",
@@ -244,6 +268,120 @@
           },
           "title": {
             "label": "Title"
+          },
+          "description": {
+            "label": "Description",
+            "help": "In Markdown."
+          },
+          "values": {
+            "label": "Fields",
+            "help": "A field that is not named gets its default. Labels replace those of the task. A status or type counts as the one that stands for it in the lists of the task. Planned date and deadline take a day as YYYY-MM-DD or a date from data, agent takes the id of an agent."
+          },
+          "sectionId": {
+            "label": "Section",
+            "help": "One of the project. Without it the task is in none."
+          }
+        }
+      },
+      "create_subtask": {
+        "label": "Create a subtask",
+        "help": "Creates a task below another one, in those of its projects that the account may edit.",
+        "settings": {
+          "parent": {
+            "label": "Below"
+          },
+          "title": {
+            "label": "Title"
+          },
+          "description": {
+            "label": "Description",
+            "help": "In Markdown."
+          },
+          "values": {
+            "label": "Fields",
+            "help": "A field that is not named gets its default. Labels replace those of the task. A status or type counts as the one that stands for it in the lists of the task. Planned date and deadline take a day as YYYY-MM-DD or a date from data, agent takes the id of an agent."
+          },
+          "sectionId": {
+            "label": "Section",
+            "help": "One of a project of the task above. Without it the new one is in none."
+          }
+        }
+      },
+      "change": {
+        "label": "Change tasks",
+        "help": "Changes fields of a task or of all tasks of a list. If one of them cannot be changed, none is.",
+        "settings": {
+          "tasks": {
+            "label": "Tasks"
+          },
+          "values": {
+            "label": "Fields",
+            "help": "Labels replace those of the task. A status or type counts as the one that stands for it in the lists of the task. Planned date and deadline take a day as YYYY-MM-DD or a date from data, agent takes the id of an agent."
+          }
+        }
+      },
+      "comment": {
+        "label": "Write a comment",
+        "help": "Writes a comment on a task, in the name of the account that the workflow acts for.",
+        "settings": {
+          "task": {
+            "label": "Task"
+          },
+          "text": {
+            "label": "Text",
+            "help": "In Markdown."
+          }
+        }
+      },
+      "move_to_section": {
+        "label": "Move to a section",
+        "help": "Puts a task or all tasks of a list at the end of a section.",
+        "settings": {
+          "tasks": {
+            "label": "Tasks"
+          },
+          "projectId": {
+            "label": "Project",
+            "help": "The tasks have to be in it."
+          },
+          "sectionId": {
+            "label": "Section",
+            "help": "One of the project. Without it the tasks leave their section."
+          }
+        }
+      },
+      "add_to_project": {
+        "label": "Add to a project",
+        "help": "Adds a task or all tasks of a list to a further project, with everything below them. Whoever sees the project then sees them as well.",
+        "settings": {
+          "tasks": {
+            "label": "Tasks"
+          },
+          "projectId": {
+            "label": "Project"
+          },
+          "sectionId": {
+            "label": "Section",
+            "help": "One of the project, for the tasks that are named."
+          }
+        }
+      },
+      "move_to_project": {
+        "label": "Move to another project",
+        "help": "Moves a task or all tasks of a list from one project to another, with everything below them. Their other projects stay.",
+        "settings": {
+          "tasks": {
+            "label": "Tasks"
+          },
+          "fromProjectId": {
+            "label": "From the project"
+          },
+          "projectId": {
+            "label": "To the project"
+          },
+          "sectionId": {
+            "label": "Section",
+            "help": "One of the new project, for the tasks that are named."
           }
         }
       }
@@ -493,6 +631,7 @@
     "field_unavailable": "A field that the step names is not there any more.",
     "project_unavailable": "The project is gone, archived or out of reach of this account.",
     "webhook_unavailable": "The webhook is not here any more.",
+    "section_unavailable": "The section is gone or out of reach of this account.",
     "base_restricted": "The base is restricted, and this account may not change its entries.",
     "paused": "The workflow was switched off or halted.",
     "changed": "The workflow was changed before the run began.",
@@ -513,12 +652,14 @@
     "no_recipient": "There is nobody whom the notification could reach.",
     "object_unavailable": "What an earlier step brought is not there any more.",
     "comment_unavailable": "The comment is gone or out of reach of this account.",
+    "not_in_project": "The task is not in this project.",
+    "too_many_subtasks": "More tasks are below this one than can come along at once.",
     "no_date": "There is no date that the run could wait for.",
     "too_many_steps": "The run has more steps than a run may have. The operator sets the limit.",
     "too_many_passes": "The list is longer than a repetition may be. The operator sets the limit.",
     "table_unavailable": "The table is gone, archived or out of reach of this account.",
     "search_too_slow": "The search needs formulas that take too long to calculate.",
-    "nothing_found": "There was no entry to work with."
+    "nothing_found": "There was nothing to work with."
   },
   "limits": {
     "title": "Workflows",

@@ -22,6 +22,17 @@ export type TaskSort = (typeof TASK_SORTS)[number];
 /** A property of the task or a custom field. */
 export type TaskOrder = TaskSort | { fieldId: string };
 
+/** What a condition of a workflow can look at, besides a custom field, and by what it sorts what it finds. */
+export const TASK_CONDITION_FIELDS = [
+  ...(["title", "status", "statusCategory", "type", "priority"] as const),
+  ...(["milestone", "labels", "assignee", "agent"] as const),
+  ...(["planned", "deadline"] as const),
+] as const;
+export type TaskConditionField = (typeof TASK_CONDITION_FIELDS)[number];
+export const TASK_CONDITION_SORTS = [
+  ...(["title", "status", "priority", "planned", "deadline"] as const),
+] as const;
+
 /** What the tasks of a project can be counted by, besides a custom field. */
 export const TASK_GROUPS = [
   "section",

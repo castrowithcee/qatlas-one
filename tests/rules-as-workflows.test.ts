@@ -154,6 +154,14 @@ describe("a workflow as a rule", () => {
     expect(
       action("task.create", { projectId: A, title: "{{ trigger.day }}" }),
     ).toMatchObject({ action: { title: "{Datum}" } });
+    for (const more of [
+      { description: "x" },
+      { values: [] },
+      { sectionId: B },
+    ]) {
+      const settings = { projectId: A, title: "x", ...more };
+      expect(action("task.create", settings)).toBeNull();
+    }
     expect(changed(({ connections }) => connections.pop())).toBeNull();
     expect(
       changed(({ steps }) => steps.push({ ...steps[1]!, id: "more" })),
@@ -200,7 +208,9 @@ describe("the directory", () => {
       ({ name }) => name,
     );
     expect(fields?.sort()).toEqual(
-      [...new Set([...TRIGGER_FIELDS, ...SETTABLE_FIELDS])].sort(),
+      [
+        ...new Set([...TRIGGER_FIELDS, ...SETTABLE_FIELDS, "statusCategory"]),
+      ].sort(),
     );
   });
 });
