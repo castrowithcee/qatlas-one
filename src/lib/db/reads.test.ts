@@ -21,7 +21,8 @@ async function load() {
         }
         const name = (connections += 1);
         return {
-          async query(text: string) {
+          async query(asked: string | { text: string }) {
+            const text = typeof asked === "string" ? asked : asked.text;
             calls.push(`${name} ${text.split("(")[0]}`);
             const fails = text.startsWith("FAIL") || text === failing.text;
             // An answer never comes at once.
@@ -37,7 +38,7 @@ async function load() {
       }
     },
   }));
-  const db = await import("@/lib/db");
+  const db = { ...(await import("@/lib/db")), ...(await import("./reads")) };
   const reader = db.readTogether({ accountId: ACCOUNT });
   return {
     db,
@@ -66,7 +67,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const BEGUN = ["BEGIN READ ONLY", "SELECT set_config", "SAVEPOINT turn"];
+const BEGIN = "BEGIN READ ONLY; SET LOCAL plan_cache_mode = force_generic_plan";
+const BEGUN = [BEGIN, "SELECT set_config", "SAVEPOINT turn"];
 const UNDONE = "ROLLBACK TO SAVEPOINT turn";
 const on = (lane: number, ...texts: string[]) =>
   texts.map((text) => `${lane} ${text}`);
@@ -91,8 +93,8 @@ it("takes two connections for many reads at once, and passes a slow one", async 
   await go("HOLD");
   await Promise.all(all);
   await vi.waitFor(() => expect(released).toHaveLength(2));
-  expect(calls.filter((call) => call.endsWith("BEGIN READ ONLY"))).toEqual(
-    on(1, "BEGIN READ ONLY").concat(on(2, "BEGIN READ ONLY")),
+  expect(calls.filter((call) => call.endsWith(BEGIN))).toEqual(
+    on(1, BEGIN).concat(on(2, BEGIN)),
   );
   expect(calls.filter((call) => call.endsWith("ONE"))).toHaveLength(8);
 });
@@ -145,9 +147,48 @@ it("gives every read the context of its own caller", async () => {
 
 it("does not share with a copy of the actor, and comes back as it is", async () => {
   const { db, reader, calls } = await load();
-  await db.withActingAccount({ ...reader }, (client) => client.query("ONE"));
+  await db.withActingAccount(db.outsideReads(reader), (client) =>
+    client.query("ONE"),
+  );
   expect(calls).toEqual(on(1, "BEGIN", "SELECT set_config", "ONE", "COMMIT"));
   expect(db.readTogether(reader)).toBe(reader);
+});
+
+it("asks once for a page what each of its reads asks", async () => {
+  const { db, reader } = await load();
+  const ask = vi.fn(async () => true);
+  const asks = (actor: typeof reader) =>
+    db.withActingAccount(actor, () => db.askOnce("may see", ask));
+  expect(await Promise.all([asks(reader), asks(reader)])).toEqual([true, true]);
+  await asks(reader);
+  expect(ask).toHaveBeenCalledTimes(1);
+  // What writes asks each time, and so does another page.
+  await asks(db.outsideReads(reader));
+  await asks(db.readTogether({ accountId: ACCOUNT }));
+  expect(ask).toHaveBeenCalledTimes(3);
+});
+
+it("asks anew where a setting changes what the actor sees", async () => {
+  const { db, reader } = await load();
+  const ask = vi.fn(async () => true);
+  const asks = (setting: string) =>
+    db.withActingAccount(reader, async (client) => {
+      await client.query(`SELECT set_config(${setting}, true)`);
+      await db.askOnce("may see", ask);
+    });
+  await asks("'work_mem', '64MB'");
+  await asks("$1, 'on'");
+  await asks("'work_mem', '64MB'");
+  expect(ask).toHaveBeenCalledTimes(2);
+});
+
+it("asks again after it failed", async () => {
+  const { db, reader } = await load();
+  const ask = vi.fn(async () => true).mockRejectedValueOnce(new Error("lost"));
+  const asks = () =>
+    db.withActingAccount(reader, () => db.askOnce("may see", ask));
+  await expect(asks()).rejects.toThrow("lost");
+  expect(await asks()).toBe(true);
 });
 
 it("costs a lost connection one read", async () => {
