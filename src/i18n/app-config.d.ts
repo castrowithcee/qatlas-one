@@ -2,6 +2,7 @@ import type { Locale } from "./locales";
 import type appearance from "./messages/de/appearance.json";
 import type cards from "./messages/de/cards.json";
 import type frame from "./messages/de/frame.json";
+import type workflows from "./messages/de/workflows.json";
 
 // Makes an unknown key of a text fail the typecheck.
 declare module "next-intl" {
@@ -11,6 +12,7 @@ declare module "next-intl" {
       frame: typeof frame;
       appearance: typeof appearance;
       cards: typeof cards;
+      workflows: typeof workflows;
     };
   }
 }

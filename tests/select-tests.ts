@@ -32,7 +32,8 @@ const AREAS = {
   search: /(^|-)suche(-|$)/,
   calendar: /(^|-)kalender(-|$)/,
   notifications: /(^|-)(hinweise|erwaehnung(en)?|deadline)(-|$)/,
-  automations: /(^|-)(automatisierung|automations|webhooks|regeln)(-|$)/,
+  automations:
+    /(^|-)(automatisierung|automations|webhooks|workflows|regeln)(-|$)/,
   imports: /(^|-)(uebernahme|import)(-|$)/,
   exports: /(^|-)(export|exporte|archiv)(-|$)/,
   templates: /(^|-)(templates?|vorlagen|built-in|begin)(-|$)/,
@@ -50,7 +51,7 @@ const AREAS = {
   instance:
     /(^|-)(instanz|instance|instance-overview|betrieb|einstellungen|plattform|konten|lizenzen|version|uebersicht|speichergrenze)(-|$)/,
   frame:
-    /^(seitenleiste|leiste|page-loading|visited-pages|new-section|instanz-wechsel|iphone|chat-phone|hinweise|hinweise-handy|meine-aufgaben|menue-tastatur|gesten|suche|workspace-overview|workspace-begin|einstellungen|konto|fehlerseite|oberflaeche-rahmen)$/,
+    /^(seitenleiste|leiste|page-loading|visited-pages|task-opening|new-section|instanz-wechsel|iphone|chat-phone|hinweise|hinweise-handy|meine-aufgaben|menue-tastatur|gesten|suche|workspace-overview|workspace-begin|einstellungen|konto|fehlerseite|oberflaeche-rahmen)$/,
   // One test of each kind of screen, for components that all of them use.
   components:
     /^(hover-cards|aufgabe|aufgabe-beschreibung|aufgabe-darstellung|ansichten|tabelle|bases|bases-ansichten|bases-eintrag|apps-editor|seiten|seite-schreiben|page-fields|dateien|boards-bereich|chat|kalender|meine-aufgaben|mitglieder|regeln|einstellungen|seitenleiste|iphone|gesten|ziehen|menue-tastatur|block-\w+|date-field|field-error|focus-look|own-controls|people-menu|personen-auswahl|select-list|tooltips|quiet-text|hinweise-handy|fehlerseite|oberflaeche-.+)$/,
@@ -120,6 +121,10 @@ const RULES: [RegExp, Area[] | "all"][] = [
     "all",
   ],
 
+  // What an area brings to workflows.
+  [/^src\/lib\/tasks\/workflow\.ts$/, ["tasks", "automations"]],
+  [/^src\/lib\/bases\/workflow\.ts$/, ["bases", "automations"]],
+  [/^src\/lib\/notifications\/workflow\.ts$/, ["notifications", "automations"]],
   [/^src\/app\/_ui\/page-loading\//, ["frame", "components"]],
   [
     /^src\/(lib\/hover-cards\/|app\/hover-card\/|app\/_ui\/hover-|i18n\/messages\/\w+\/cards\.json$)/,
@@ -127,6 +132,11 @@ const RULES: [RegExp, Area[] | "all"][] = [
   ],
 
   // A module belongs to its own area, whatever its files are called.
+  [/^src\/lib\/workflows\//, ["automations", "templates", "exports"]],
+  [
+    /^src\/(app\/api\/v1\/(.*\/)?workflow(s|-directory)|lib\/api\/endpoints\/workflows)(\/|\.)/,
+    ["automations"],
+  ],
   [/^src\/lib\/pages\/collab\//, ["pages", "live"]],
   [/^src\/lib\/(pages|diff)\//, ["pages"]],
   [/^src\/lib\/tasks\//, ["tasks"]],
