@@ -5,7 +5,7 @@ import type { BASE_CANCEL_REASONS } from "@/lib/automations/base-rules";
 import type { NOTHING_TO_DO } from "@/lib/automations/rules";
 import type { BaseComparison } from "@/lib/bases/rules";
 import type { FieldValue } from "@/lib/fields/value";
-import type { WorkflowReason } from "./reasons";
+import type { NOTHING_FOUND, WorkflowReason } from "./reasons";
 import type { WorkflowStep } from "./schema";
 
 /**
@@ -48,6 +48,7 @@ export type StepFailure = Exclude<
   | "access_lost"
   | (typeof BASE_CANCEL_REASONS)[number]
   | (typeof NOTHING_TO_DO)[number]
+  | typeof NOTHING_FOUND
 >;
 
 /** The step cannot be done, now or later. Takes back what it may have done. */
@@ -74,12 +75,14 @@ export type StepRun = {
   limits: { passes: number };
   /** The object or the list of them that the data names. */
   object: (data: unknown) => Promise<Reference>;
+  /** One object or all of a list, whatever the data is. */
+  objects: (data: unknown) => Promise<Reference[]>;
   list: (data: unknown) => Promise<(Reference | FieldValue)[]>;
   /** The value that the data names. */
   read: (data: unknown) => Promise<Found>;
   /** The text with the data that it names. */
   text: (template: unknown) => Promise<string>;
-  /** A value of a setting: what stands there, or that of the data it names. */
+  /** A value of a setting: what stands there, or that of the data it names, of objects their ids. */
   value: (raw: unknown) => Promise<{ literal: unknown } | Found>;
 };
 
@@ -97,7 +100,12 @@ export type StepResult = {
 };
 
 /** What is known of an object before the workflow runs. */
-export type Known = { placeId?: string; tableId?: string };
+export type Known = {
+  /** As in the directory, of data that names no field of it. */
+  type?: string;
+  placeId?: string;
+  tableId?: string;
+};
 export type Checking = { client: PoolClient; actor: Actor; place: Place };
 /** A field that somebody added. */
 export type KnownField = {
@@ -108,6 +116,8 @@ export type KnownField = {
     comparison: BaseComparison,
     values: unknown[],
   ) => Promise<string | null>;
+  /** Why it cannot lead to such an object. Without it, it leads to none. */
+  refuseObject?: (known: Known) => Promise<string | null>;
 };
 
 export type StepHandler = {
@@ -118,7 +128,11 @@ export type StepHandler = {
     known: (data: unknown) => Known,
   ) => Promise<Checked<Settings>>;
   /** What is known of the objects that it brings, by the name of the data. */
-  knows?: (placeId: string, settings: Settings) => Record<string, Known>;
+  knows?: (
+    placeId: string,
+    settings: Settings,
+    client: PoolClient,
+  ) => Record<string, Known> | Promise<Record<string, Known>>;
   run: (run: StepRun, settings: Settings) => Promise<StepResult>;
   /**
    * In place of run in a test, which carries out the steps and takes everything back at its end. Needed only for what the

@@ -53,7 +53,10 @@
     "entry": "Eintrag",
     "table": "Tabelle",
     "base": "Base",
-    "item": "Aktueller Eintrag"
+    "item": "Aktueller Eintrag",
+    "entries": "Gefundene Einträge",
+    "count": "Anzahl der Einträge",
+    "more": "Mehr als gelesen"
   },
   "outlets": {
     "next": "Weiter",
@@ -66,6 +69,10 @@
     "match": {
       "all": "Alle treffen zu",
       "any": "Mindestens eine trifft zu"
+    },
+    "mode": {
+      "add": "Hinzufügen",
+      "remove": "Entfernen"
     },
     "comparison": {
       "eq": "ist",
@@ -87,10 +94,13 @@
     "text": "Ein Text. '{{schritt.daten}}' fügt Daten eines früheren Schritts ein, etwa '{{trigger.task.title}}'.",
     "choice": "Einer der genannten Werte.",
     "id": "Die ID des Objekts, das of nennt.",
-    "field": "Einer der Namen aus names, oder byId und danach die ID eines Felds. of nennt die Angabe, zu der das Feld gehört. Ohne of ist es ein Feld am Ort des Workflows. fits sagt, welche Felder gehen: watched hat einen gespeicherten Wert, settable lässt sich ändern, choice hat Optionen, date enthält ein Datum, button ist ein Knopf.",
-    "value": "Ein Wert, wie ihn das Feld annimmt, das of oder field nennt. null steht für kein Wert. Statt eines festen Werts geht '{\"data\": \"schritt.daten\"}' oder '{\"text\": \"Text mit {{schritt.daten}}\"}'.",
+    "field": "Einer der Namen aus names, oder byId und danach die ID eines Felds. of nennt die Angabe, zu der das Feld gehört. Ohne of ist es ein Feld am Ort des Workflows. fits sagt, welche Felder gehen: watched hat einen gespeicherten Wert, settable lässt sich ändern, choice hat Optionen, date enthält ein Datum, button ist ein Knopf, nach compared und sorted lässt sich suchen und sortieren, written nimmt einen Wert an, auch Verknüpfungen und Dateien, link führt zu anderen Objekten.",
+    "filter": "Eine Liste aus '{field, comparison, values}'. field ist einer der Namen aus names, oder byId und danach die ID eines Felds von dem, was of nennt. comparison und values stehen wie bei conditions, values können Daten früherer Schritte sein. Ein Feld mit Verknüpfungen vergleicht sich mit dem Objekt, zu dem es führt, als ID oder als '{\"data\": \"trigger.entry\"}'. Leere Daten erfüllen nur ne.",
+    "sort": "Eine Liste aus '{field, descending}', das erste zählt zuerst. field steht wie bei filter. Ohne descending kommt das Kleinste zuerst, leere Werte stehen immer am Ende.",
+    "values": "Eine Liste aus '{field, value}'. field steht wie bei filter, value wie bei value. Ein Feld mit Verknüpfungen oder Dateien nimmt eine Liste von IDs oder '{\"data\": \"schritt.daten\"}' mit einem Objekt oder einer Liste davon.",
+    "value": "Ein Wert, wie ihn das Feld annimmt, das of oder field nennt. null steht für kein Wert. Statt eines festen Werts geht '{\"data\": \"schritt.daten\"}' oder '{\"text\": \"Text mit {{schritt.daten}}\"}'. Mit objects können die Daten ein Objekt oder eine Liste davon sein, für ein Feld, das dorthin führt.",
     "person": "Die ID eines Kontos oder '{\"data\": \"schritt.daten\"}' mit einer Person.",
-    "data": "Daten eines früheren Schritts als schritt.daten, etwa trigger.task, oder eines ihrer Felder, etwa trigger.task.title. Ein eigenes Feld steht mit byId und seiner ID dahinter. objects nennt, welche Objekte gehen, leer heißt jedes. Mit list ist es eine Liste. Der Schritt muss auf jedem Weg davor liegen.",
+    "data": "Daten eines früheren Schritts als schritt.daten, etwa trigger.task, oder eines ihrer Felder, etwa trigger.task.title. Ein eigenes Feld steht mit byId und seiner ID dahinter. objects nennt, welche Objekte gehen, leer heißt jedes. Mit list ist es eine Liste, mit several ein Objekt oder eine Liste. Der Schritt muss auf jedem Weg davor liegen.",
     "conditions": "Eine Liste aus '{data, comparison, values}'. data ist ein Wert eines früheren Schritts. comparison ist eq, ne, lt, lte, gt, gte oder contains. Bei eq und contains genügt einer der Werte, bei ne darf es keiner sein. Die übrigen nehmen genau einen. null steht bei eq und ne für leer.",
     "cases": "Eine Liste aus '{outlet, values}'. outlet ist ein eigener Name für den Ausgang, values sind die Werte, die dorthin führen. Der erste passende zählt.",
     "time": "Eine Dauer als '{amount, unit}' mit minutes, hours, days oder weeks, oder '{\"data\": \"schritt.daten\"}' mit einem Datum."
@@ -308,6 +318,80 @@
             "label": "Wert"
           }
         }
+      },
+      "search": {
+        "label": "Einträge suchen",
+        "help": "Findet die Einträge einer Tabelle, auf die die Bedingungen zutreffen, ohne Bedingung alle. Gelesen werden höchstens so viele, wie eine Wiederholung Durchläufe haben darf. „Mehr als gelesen“ sagt, ob es weitere gab.",
+        "settings": {
+          "tableId": {
+            "label": "Tabelle"
+          },
+          "match": {
+            "label": "Wann",
+            "help": "Ob alle Bedingungen zutreffen müssen oder eine genügt. Ohne Angabe alle."
+          },
+          "filter": {
+            "label": "Bedingungen"
+          },
+          "sort": {
+            "label": "Sortiert nach",
+            "help": "Ohne Angabe in der Reihenfolge der Tabelle."
+          }
+        }
+      },
+      "create": {
+        "label": "Eintrag anlegen",
+        "help": "Legt einen Eintrag in einer Tabelle an.",
+        "settings": {
+          "tableId": {
+            "label": "Tabelle"
+          },
+          "values": {
+            "label": "Werte",
+            "help": "Ein Feld, das nicht genannt ist, bekommt seinen Standardwert."
+          }
+        }
+      },
+      "change": {
+        "label": "Einträge ändern",
+        "help": "Ändert Felder eines Eintrags oder aller Einträge einer Liste. Lässt sich einer nicht ändern, bleiben alle, wie sie sind.",
+        "settings": {
+          "entries": {
+            "label": "Einträge"
+          },
+          "values": {
+            "label": "Werte",
+            "help": "Verknüpfungen und Dateien ersetzen die des Felds. Einzelne Verknüpfungen hinzuzufügen oder zu entfernen ist ein eigener Schritt."
+          }
+        }
+      },
+      "link": {
+        "label": "Einträge verknüpfen",
+        "help": "Fügt einem Feld Verknüpfungen hinzu oder entfernt sie und lässt die übrigen des Felds stehen. Lässt sich ein Eintrag nicht ändern, bleiben alle, wie sie sind.",
+        "settings": {
+          "entries": {
+            "label": "Einträge"
+          },
+          "fieldId": {
+            "label": "Feld"
+          },
+          "mode": {
+            "label": "Was"
+          },
+          "targets": {
+            "label": "Ziele",
+            "help": "Ein Eintrag, eine Aufgabe, ein Projekt oder eine Seite, je nachdem wohin das Feld führt, oder eine Liste davon."
+          }
+        }
+      },
+      "delete": {
+        "label": "Einträge löschen",
+        "help": "Legt einen Eintrag oder alle Einträge einer Liste in den Papierkorb. Lässt sich einer nicht löschen, bleiben alle.",
+        "settings": {
+          "entries": {
+            "label": "Einträge"
+          }
+        }
       }
     },
     "notification": {
@@ -397,7 +481,10 @@
     "object_unavailable": "Was ein früherer Schritt geliefert hat, ist nicht mehr da.",
     "no_date": "Es gibt kein Datum, auf das der Lauf warten könnte.",
     "too_many_steps": "Der Lauf hat mehr Schritte, als ein Lauf haben darf. Die Grenze stellt der Betreiber ein.",
-    "too_many_passes": "Die Liste ist länger, als eine Wiederholung haben darf. Die Grenze stellt der Betreiber ein."
+    "too_many_passes": "Die Liste ist länger, als eine Wiederholung haben darf. Die Grenze stellt der Betreiber ein.",
+    "table_unavailable": "Die Tabelle ist nicht mehr da, archiviert oder für dieses Konto nicht erreichbar.",
+    "search_too_slow": "Die Suche braucht Formeln, deren Berechnung zu lange dauert.",
+    "nothing_found": "Es gab keinen Eintrag, mit dem der Schritt arbeiten konnte."
   },
   "limits": {
     "title": "Workflows",

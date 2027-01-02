@@ -53,7 +53,10 @@
     "entry": "Entry",
     "table": "Table",
     "base": "Base",
-    "item": "Current entry"
+    "item": "Current entry",
+    "entries": "Found entries",
+    "count": "Number of entries",
+    "more": "More than read"
   },
   "outlets": {
     "next": "Next",
@@ -66,6 +69,10 @@
     "match": {
       "all": "All of them apply",
       "any": "At least one applies"
+    },
+    "mode": {
+      "add": "Add",
+      "remove": "Remove"
     },
     "comparison": {
       "eq": "is",
@@ -87,10 +94,13 @@
     "text": "A text. '{{step.data}}' puts in data of an earlier step, such as '{{trigger.task.title}}'.",
     "choice": "One of the values listed.",
     "id": "The id of the object that of names.",
-    "field": "One of names, or byId followed by the id of a field. of is the setting that the field belongs to. Without of it is a field of the place of the workflow. fits tells which fields can be named: watched has a stored value, settable can be changed, choice has options, date holds a date, button is a button.",
-    "value": "A value as the field takes it that of or field names. null stands for no value. In place of a fixed value '{\"data\": \"step.data\"}' or '{\"text\": \"Text with {{step.data}}\"}'.",
+    "field": "One of names, or byId followed by the id of a field. of is the setting that the field belongs to. Without of it is a field of the place of the workflow. fits tells which fields can be named: watched has a stored value, settable can be changed, choice has options, date holds a date, button is a button, compared and sorted can be searched and sorted by, written takes a value, links and files included, link leads to other objects.",
+    "filter": "A list of '{field, comparison, values}'. field is one of names, or byId followed by the id of a field of what of names. comparison and values are as in conditions, values can be data of earlier steps. A field with links is compared with the object that it leads to, as an id or as '{\"data\": \"trigger.entry\"}'. Data that is empty meets nothing but ne.",
+    "sort": "A list of '{field, descending}', the first one counts first. field is as in filter. Without descending the smallest comes first, empty values are always last.",
+    "values": "A list of '{field, value}'. field is as in filter, value as in value. A field with links or files takes a list of ids or '{\"data\": \"step.data\"}' with an object or a list of them.",
+    "value": "A value as the field takes it that of or field names. null stands for no value. In place of a fixed value '{\"data\": \"step.data\"}' or '{\"text\": \"Text with {{step.data}}\"}'. With objects the data can be an object or a list of them, for a field that leads there.",
     "person": "The id of an account, or '{\"data\": \"step.data\"}' with a person.",
-    "data": "Data of an earlier step as step.data, such as trigger.task, or one of its fields, such as trigger.task.title. A custom field follows with byId and its id. objects lists the objects that fit, empty means any. With list it is a list. The step has to come before on every way.",
+    "data": "Data of an earlier step as step.data, such as trigger.task, or one of its fields, such as trigger.task.title. A custom field follows with byId and its id. objects lists the objects that fit, empty means any. With list it is a list, with several one object or a list. The step has to come before on every way.",
     "conditions": "A list of '{data, comparison, values}'. data is a value of an earlier step. comparison is eq, ne, lt, lte, gt, gte or contains. With eq and contains one of the values is enough, with ne it must be none of them. The others take exactly one. null stands for empty with eq and ne.",
     "cases": "A list of '{outlet, values}'. outlet is a name of your own for the way out, values are those that lead there. The first one that fits counts.",
     "time": "A duration as '{amount, unit}' with minutes, hours, days or weeks, or '{\"data\": \"step.data\"}' with a date."
@@ -308,6 +318,80 @@
             "label": "Value"
           }
         }
+      },
+      "search": {
+        "label": "Search entries",
+        "help": "Finds the entries of a table that meet the conditions, without any all of them. It reads at most as many as a repetition may have passes, more tells whether there were further ones.",
+        "settings": {
+          "tableId": {
+            "label": "Table"
+          },
+          "match": {
+            "label": "When",
+            "help": "Whether all conditions have to apply or one is enough. Without it all of them."
+          },
+          "filter": {
+            "label": "Conditions"
+          },
+          "sort": {
+            "label": "Sorted by",
+            "help": "Without it in the order of the table."
+          }
+        }
+      },
+      "create": {
+        "label": "Create an entry",
+        "help": "Creates an entry in a table.",
+        "settings": {
+          "tableId": {
+            "label": "Table"
+          },
+          "values": {
+            "label": "Values",
+            "help": "A field that is not named gets its default."
+          }
+        }
+      },
+      "change": {
+        "label": "Change entries",
+        "help": "Changes fields of an entry or of all entries of a list. If one of them cannot be changed, none is.",
+        "settings": {
+          "entries": {
+            "label": "Entries"
+          },
+          "values": {
+            "label": "Values",
+            "help": "Links and files replace those of the field. To add or remove single links there is a step of its own."
+          }
+        }
+      },
+      "link": {
+        "label": "Link entries",
+        "help": "Adds links to a field or removes them, and leaves the other links of the field as they are. If one entry cannot be changed, none is.",
+        "settings": {
+          "entries": {
+            "label": "Entries"
+          },
+          "fieldId": {
+            "label": "Field"
+          },
+          "mode": {
+            "label": "What"
+          },
+          "targets": {
+            "label": "Targets",
+            "help": "An entry, a task, a project or a page, whatever the field leads to, or a list of them."
+          }
+        }
+      },
+      "delete": {
+        "label": "Delete entries",
+        "help": "Moves an entry or all entries of a list to the trash. If one of them cannot be deleted, none is.",
+        "settings": {
+          "entries": {
+            "label": "Entries"
+          }
+        }
       }
     },
     "notification": {
@@ -397,7 +481,10 @@
     "object_unavailable": "What an earlier step brought is not there any more.",
     "no_date": "There is no date that the run could wait for.",
     "too_many_steps": "The run has more steps than a run may have. The operator sets the limit.",
-    "too_many_passes": "The list is longer than a repetition may be. The operator sets the limit."
+    "too_many_passes": "The list is longer than a repetition may be. The operator sets the limit.",
+    "table_unavailable": "The table is gone, archived or out of reach of this account.",
+    "search_too_slow": "The search needs formulas that take too long to calculate.",
+    "nothing_found": "There was no entry to work with."
   },
   "limits": {
     "title": "Workflows",
